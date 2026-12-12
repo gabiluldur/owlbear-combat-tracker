@@ -5,7 +5,7 @@ import { addItem, NAME_MAX, refillItem, removeItem, useItem } from "./inventory"
 import { getCorner, nextCorner, openGm, openNotes, openSheet, openTracker, TRACKER_ID } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Resources } from "./store";
-import { confirmButton, el, icon, playReact, turnSoundFor, unlockAudio, type IconName } from "./ui";
+import { confirmButton, el, icon, actionSoundsFor, playReact, turnSoundFor, unlockAudio, type IconName } from "./ui";
 
 document.body.classList.add("tracker-page");
 const app = document.getElementById("app")!;
@@ -291,6 +291,7 @@ function header(c: Character | undefined) {
 function render() {
   // Fanfare for everyone when a player's turn starts.
   turnSoundFor(s.snap.turn);
+  actionSoundsFor(s.snap.ready);
   // Reaction sound for everyone when someone reacts.
   for (const ch of CHARACTERS) {
     const r = s.snap.react[ch.id];

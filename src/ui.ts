@@ -108,12 +108,22 @@ export function playReact() {
  * Turn sound (war drums). Browsers keep sound off in an extension window until it was clicked:
  * the first click in the window unlocks one shared AudioContext, which then stays allowed.
  */
-let drums: Promise<AudioBuffer> | undefined;
+const sounds = new Map<string, Promise<AudioBuffer>>();
 const ctx = () => (audio ??= new AudioContext());
-const loadDrums = () =>
-  (drums ??= fetch(new URL("sounds/turn.mp3", location.href).href)
-    .then((r) => r.arrayBuffer())
-    .then((b) => ctx().decodeAudioData(b)));
+function loadSound(path: string) {
+  let p = sounds.get(path);
+  if (!p) {
+    p = fetch(new URL(path, location.href).href)
+      .then((r) => {
+        if (!r.ok) throw new Error(path);
+        return r.arrayBuffer();
+      })
+      .then((b) => ctx().decodeAudioData(b));
+    p.catch(() => sounds.delete(path));
+    sounds.set(path, p);
+  }
+  return p;
+}
 
 export function unlockAudio() {
   const unlock = () => {
@@ -123,23 +133,58 @@ export function unlockAudio() {
     s.buffer = c.createBuffer(1, 1, 22050);
     s.connect(c.destination);
     s.start();
-    loadDrums().catch(() => (drums = undefined));
+    loadSound("sounds/turn.mp3").catch(() => {});
   };
   for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, unlock, { capture: true });
 }
 
-export async function playTurnSound() {
+/** Plays a sound file at `when` seconds from now; resolves to its length (0 if it could not play). */
+async function playFile(path: string, when = 0, volume = 0.9) {
   try {
     const c = ctx();
     if (c.state !== "running") await c.resume();
+    const buf = await loadSound(path);
     const s = c.createBufferSource();
-    s.buffer = await loadDrums();
+    s.buffer = buf;
     const g = c.createGain();
-    g.gain.value = 0.9;
+    g.gain.value = volume;
     s.connect(g).connect(c.destination);
-    s.start();
+    s.start(c.currentTime + when);
+    return buf.duration;
   } catch {
-    drums = undefined;
+    return 0;
+  }
+}
+
+export function playTurnSound() {
+  playFile("sounds/turn.mp3");
+}
+
+/** Only one window of this browser plays a given sound event. */
+function claim(key: string) {
+  const [k, at] = (localStorage.getItem("tpt-ui/sfx") ?? "|0").split("|");
+  if (k === key && Date.now() - Number(at) < 3000) return false;
+  localStorage.setItem("tpt-ui/sfx", `${key}|${Date.now()}`);
+  return true;
+}
+
+/** When a player confirms their turn: their skill's sound, then their bonus action's (or the item sound). */
+let seenReady: Record<string, string> | undefined;
+export function actionSoundsFor(ready: Record<string, { round: number; skill: string; bonus: string | null } | null>) {
+  const keys = Object.fromEntries(Object.entries(ready).map(([id, r]) => [id, r ? `${r.round}|${r.skill}|${r.bonus}` : ""]));
+  const first = !seenReady;
+  const before = seenReady ?? {};
+  seenReady = keys;
+  if (first) return;
+  for (const [id, key] of Object.entries(keys)) {
+    if (!key || key === before[id] || !claim(`act-${id}-${key}`)) continue;
+    const r = ready[id]!;
+    (async () => {
+      const len = await playFile(`sounds/actions/${r.skill}.mp3`);
+      if (!r.bonus) return;
+      const bonus = r.bonus.startsWith("item:") ? "item" : r.bonus;
+      playFile(`sounds/actions/${bonus}.mp3`, len ? Math.max(0, len - 0.15) : 0);
+    })();
   }
 }
 
@@ -150,12 +195,7 @@ export function turnSoundFor(t: { round: number; phase: string; activeId: string
   const first = lastTurn === undefined;
   if (key !== lastTurn) {
     lastTurn = key;
-    // Another window of this browser may have just played it.
-    const [k, at] = (localStorage.getItem("tpt-ui/drums") ?? "|0").split("|");
-    if (!first && key && !(k === key && Date.now() - Number(at) < 3000)) {
-      localStorage.setItem("tpt-ui/drums", `${key}|${Date.now()}`);
-      playTurnSound();
-    }
+    if (!first && key && claim(`turn-${key}`)) playTurnSound();
   }
 }
 
