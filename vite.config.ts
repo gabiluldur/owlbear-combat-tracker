@@ -14,6 +14,7 @@ export default defineConfig({
         background: "background.html",
         gm: "gm.html",
         letter: "letter.html",
+        banner: "banner.html",
       },
     },
   },

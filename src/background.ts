@@ -1,6 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { CHARACTERS, characterForPlayer } from "./data";
-import { LETTER_CHANNEL, openGm, openLetter, openTracker, type Letter } from "./popovers";
+import { LETTER_CHANNEL, openBanner, openGm, openLetter, openTracker, type Letter } from "./popovers";
 import { createStore, type Snapshot } from "./store";
 
 // Runs for everyone in the room: puts the tracker on screen, announces turns and reactions,
@@ -27,8 +27,11 @@ OBR.onReady(async () => {
   store.subscribe((snap) => {
     const t = snap.turn;
     const was = prev.turn;
-    if (me && t.round > 0 && t.phase === "allies" && t.activeId === me.id && (was.activeId !== me.id || was.round !== t.round)) {
-      OBR.notification.show("C'est ton tour !", "INFO");
+    const newTurn = t.round > 0 && t.phase === "allies" && t.activeId && (was.activeId !== t.activeId || was.round !== t.round || was.phase !== t.phase);
+    if (newTurn) {
+      const c = CHARACTERS.find((x) => x.id === t.activeId);
+      if (c) openBanner(c.name, c.emoji);
+      if (me && t.activeId === me.id) OBR.notification.show("C'est ton tour !", "INFO");
     }
     for (const c of CHARACTERS) {
       const r = snap.react[c.id];

@@ -5,6 +5,7 @@ export const TRACKER_ID = `${NS}/tracker`;
 export const SHEET_ID = `${NS}/sheet`;
 export const GM_ID = `${NS}/gm`;
 export const LETTER_ID = `${NS}/letter`;
+export const BANNER_ID = `${NS}/banner`;
 export const LETTER_CHANNEL = `${NS}/letter`;
 export const TRACKER_WIDTH = 300;
 
@@ -129,4 +130,26 @@ export async function openLetter(title: string, text: string) {
 export function closeLetter() {
   if (OBR.isAvailable) OBR.popover.close(LETTER_ID);
   else window.close();
+}
+
+/** Big "Tour de X" banner across the middle of the screen; it closes itself. */
+export async function openBanner(name: string, emoji: string) {
+  const url = page(`banner.html?n=${encodeURIComponent(name)}&e=${encodeURIComponent(emoji)}`);
+  if (!OBR.isAvailable) {
+    window.open(url, "banner");
+    return;
+  }
+  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  await OBR.popover.open({
+    id: BANNER_ID,
+    url,
+    width: w,
+    height: 200,
+    anchorReference: "POSITION",
+    anchorPosition: { left: w / 2, top: h / 2 },
+    anchorOrigin: { horizontal: "CENTER", vertical: "CENTER" },
+    transformOrigin: { horizontal: "CENTER", vertical: "CENTER" },
+    hidePaper: true,
+    marginThreshold: 0,
+  });
 }

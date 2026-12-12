@@ -99,3 +99,70 @@ export function playReact() {
     /* no sound available */
   }
 }
+
+/**
+ * Short epic fanfare (synthesized brass + timpani): "ta-ta-taaa" rising to a held major chord.
+ * Browsers may keep it silent until the page has been clicked once.
+ */
+export function playFanfare() {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") audio.resume();
+    const ctx = audio;
+    const out = ctx.createGain();
+    out.gain.value = 0.22;
+    out.connect(ctx.destination);
+    const t0 = ctx.currentTime + 0.05;
+
+    const brass = (freq: number, start: number, dur: number, vol = 1) => {
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.setValueAtTime(700, start);
+      f.frequency.linearRampToValueAtTime(2600, start + 0.08);
+      f.frequency.exponentialRampToValueAtTime(1200, start + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(0.5 * vol, start + 0.04);
+      g.gain.setValueAtTime(0.42 * vol, start + dur - 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur + 0.25);
+      f.connect(g).connect(out);
+      for (const detune of [-7, 0, 7]) {
+        const o = ctx.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.value = freq;
+        o.detune.value = detune;
+        o.connect(f);
+        o.start(start);
+        o.stop(start + dur + 0.3);
+      }
+    };
+    const timpani = (freq: number, start: number) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(freq * 1.6, start);
+      o.frequency.exponentialRampToValueAtTime(freq, start + 0.12);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(1.2, start + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.9);
+      o.connect(g).connect(out);
+      o.start(start);
+      o.stop(start + 1);
+    };
+
+    // G3 G3 G3 → C4 E4 G4 C5 (held)
+    const G3 = 196, C4 = 261.63, E4 = 329.63, G4 = 392, C5 = 523.25;
+    brass(G3, t0, 0.12);
+    brass(G3, t0 + 0.16, 0.12);
+    brass(G3, t0 + 0.32, 0.12);
+    timpani(98, t0);
+    timpani(98, t0 + 0.32);
+    const hit = t0 + 0.5;
+    timpani(65.4, hit);
+    for (const n of [C4, E4, G4]) brass(n, hit, 1.1, 0.7);
+    brass(C5, hit + 0.12, 1.0, 0.8);
+    timpani(65.4, hit + 0.75);
+  } catch {
+    /* no sound available */
+  }
+}

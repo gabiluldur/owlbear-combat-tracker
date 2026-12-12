@@ -5,7 +5,7 @@ import { addItem, NAME_MAX, refillItem, removeItem, useItem } from "./inventory"
 import { getCorner, nextCorner, openGm, openSheet, openTracker, TRACKER_ID } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Resources } from "./store";
-import { confirmButton, el, icon, playChime, playReact, type IconName } from "./ui";
+import { confirmButton, el, icon, playFanfare, playReact, type IconName } from "./ui";
 
 document.body.classList.add("tracker-page");
 const app = document.getElementById("app")!;
@@ -288,9 +288,10 @@ function header(c: Character | undefined) {
 }
 
 function render() {
-  // Chime when this player's turn starts.
-  const active = s.snap.turn.round > 0 ? s.snap.turn.activeId : null;
-  if (s.me && active === s.me.id && lastActive !== active) playChime();
+  // Fanfare for everyone when a player's turn starts.
+  const t = s.snap.turn;
+  const active = t.round > 0 && t.phase === "allies" ? `${t.round}-${t.activeId}` : null;
+  if (active && lastActive !== active) playFanfare();
   lastActive = active;
   // Reaction sound for everyone when someone reacts.
   for (const ch of CHARACTERS) {
@@ -336,6 +337,7 @@ function fit() {
 startSession(() => render()).then((session) => {
   s = session;
   selected = localStorage.getItem(UI + "char") ?? CHARACTERS[0].id;
-  lastActive = s.snap.turn.round > 0 ? s.snap.turn.activeId : null;
+  const t0 = s.snap.turn;
+  lastActive = t0.round > 0 && t0.phase === "allies" ? `${t0.round}-${t0.activeId}` : null;
   render();
 });
