@@ -2,7 +2,7 @@ import "./style.css";
 import OBR from "@owlbear-rodeo/sdk";
 import { CHARACTERS, type Character, type Item, type ItemKind } from "./data";
 import { addItem, NAME_MAX, refillItem, removeItem, useItem } from "./inventory";
-import { getCorner, nextCorner, openGm, openSheet, openTracker, TRACKER_ID } from "./popovers";
+import { getCorner, nextCorner, openGm, openNotes, openSheet, openTracker, TRACKER_ID } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Resources } from "./store";
 import { confirmButton, el, icon, playFanfare, playReact, type IconName } from "./ui";
@@ -277,6 +277,7 @@ function header(c: Character | undefined) {
         render();
       }, `t-btn ${groupOpen ? "on" : ""}`),
     c && btn("📜", "Fiche", () => openSheet(c.id)),
+    btn("📝", "Notes communes", () => openNotes()),
     s.isGM && btn("👁", "MJ", () => openGm()),
     OBR.isAvailable && btn("⇲", "Déplacer", () => openTracker(nextCorner(getCorner()), app.offsetHeight + 16)),
     btn(minimized ? "▴" : "▾", minimized ? "Ouvrir" : "Réduire", () => {

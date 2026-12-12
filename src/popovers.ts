@@ -6,6 +6,7 @@ export const SHEET_ID = `${NS}/sheet`;
 export const GM_ID = `${NS}/gm`;
 export const LETTER_ID = `${NS}/letter`;
 export const BANNER_ID = `${NS}/banner`;
+export const NOTES_ID = `${NS}/notes`;
 export const LETTER_CHANNEL = `${NS}/letter`;
 export const TRACKER_WIDTH = 300;
 
@@ -91,6 +92,26 @@ export async function openGm() {
     anchorPosition: { left: w - 12, top: 70 },
     anchorOrigin: { horizontal: "RIGHT", vertical: "TOP" },
     transformOrigin: { horizontal: "RIGHT", vertical: "TOP" },
+    disableClickAway: true,
+  });
+}
+
+/** Shared notes, top-left of the screen. */
+export async function openNotes() {
+  if (!OBR.isAvailable) {
+    window.open(page("notes.html"), "notes");
+    return;
+  }
+  const h = await OBR.viewport.getHeight();
+  await OBR.popover.open({
+    id: NOTES_ID,
+    url: page("notes.html"),
+    width: 340,
+    height: Math.min(460, h - 140),
+    anchorReference: "POSITION",
+    anchorPosition: { left: 70, top: 70 },
+    anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
     disableClickAway: true,
   });
 }

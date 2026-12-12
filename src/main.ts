@@ -1,7 +1,7 @@
 import "./style.css";
 import { CHARACTERS, type Ability, type Character, type Item } from "./data";
 import { linkedItem, spent, spentToken, usable } from "./inventory";
-import { openGm, openSheet, openTracker } from "./popovers";
+import { openGm, openNotes, openSheet, openTracker } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Patch } from "./store";
 import { el, icon, rollD20, type IconName } from "./ui";
@@ -204,6 +204,7 @@ function header() {
       "span",
       { className: "head-btns" },
       headBtn(icon("heart", "ico sm"), "Tracker", () => openTracker()),
+      headBtn("📝", "Notes communes", () => openNotes()),
       isGM() && headBtn("👁", "MJ", () => openGm()),
     ),
     el("span", { className: `round ${t.round ? (t.phase === "enemies" ? "enemy" : "on") : ""}`, textContent: label }),

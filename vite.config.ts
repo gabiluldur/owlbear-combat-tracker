@@ -15,6 +15,7 @@ export default defineConfig({
         gm: "gm.html",
         letter: "letter.html",
         banner: "banner.html",
+        notes: "notes.html",
       },
     },
   },

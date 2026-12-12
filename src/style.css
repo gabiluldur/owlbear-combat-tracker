@@ -762,3 +762,26 @@ button.ability:hover, [class*="sec-"] button.ability:hover { border: 0; backgrou
   from { background-position: 130% 0; }
   to { background-position: -30% 0; }
 }
+
+/* ---------- shared notes ---------- */
+.notes-page { display: flex; flex-direction: column; height: 100vh; padding: 12px; gap: 8px; }
+.notes-head { display: flex; align-items: center; justify-content: space-between; }
+.notes-head h2 { margin: 0; font-size: 16px; }
+.notes-bar { display: flex; align-items: center; gap: 6px; }
+.nb { width: 28px; height: 28px; border: 0; border-radius: 7px; background: var(--surface-2); color: var(--text); cursor: pointer; font-size: 14px; }
+.nb:hover { filter: brightness(1.25); }
+.nb.dot { width: 22px; height: 22px; border-radius: 50%; background: var(--c); }
+.notes-text {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--surface), var(--surface-2));
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.notes-text:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
