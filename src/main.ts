@@ -110,11 +110,10 @@ function toggleOnce(c: Character, a: Ability) {
 function header() {
   const t = snap.turn;
   const label = t.round === 0 ? "Hors combat" : `Round ${t.round} · ${t.phase === "allies" ? "Alliés" : "Ennemis"}`;
-  const sub = isGM() ? "Vue MJ" : me ? `Joueur · ${me.name}` : `Spectateur · ${store.playerName}`;
   return el(
     "header",
     { className: "header" },
-    el("div", {}, el("h1", { textContent: "Tour par tour" }), el("p", { className: "sub", textContent: sub })),
+    el("h1", { textContent: me ? `${me.emoji} ${me.name}` : "Tour par tour" }),
     el("span", { className: `round ${t.round ? (t.phase === "enemies" ? "enemy" : "on") : ""}`, textContent: label }),
   );
 }
@@ -219,7 +218,6 @@ function reactions() {
       "div",
       { className: "react-title" },
       el("h2", { textContent: "🪃 Réactions" }),
-      el("span", { className: "hint", textContent: "si leur condition se déclenche" }),
     ),
     ...CHARACTERS.map((c) =>
       el(
@@ -238,15 +236,13 @@ function setup() {
     return el(
       "div",
       { className: "empty" },
-      el("p", { textContent: "Le combat n'a pas encore commencé." }),
-      el("p", { className: "hint", textContent: "Ta fiche s'affichera ici quand ce sera ton tour." }),
+      el("p", { textContent: "En attente du combat" }),
     );
   }
   return el(
     "section",
     { className: "setup" },
     el("h3", { textContent: "Initiative" }),
-    el("p", { className: "hint", textContent: "La plus basse joue en premier. Entrée ou Tab pour valider." }),
     el(
       "ol",
       { className: "init-list" },
