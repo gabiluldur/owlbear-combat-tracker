@@ -21,7 +21,7 @@ export function refillItem(s: Session, charId: string, itemId: string) {
 }
 
 export function removeItem(s: Session, charId: string, itemId: string) {
-  if (!s.canEdit(charId)) return;
+  if (!s.canEdit(charId) || list(s, charId).find((i) => i.id === itemId)?.fixed) return;
   s.commit({ inv: { [charId]: list(s, charId).filter((i) => i.id !== itemId) } });
 }
 
@@ -36,6 +36,11 @@ export function addItem(s: Session, charId: string, name: string, kind: ItemKind
 }
 
 export const usable = (i: Item) => i.kind !== "objet" && i.qty > 0;
+
+/** Tokens left after an action spends one (or all). */
+export function spentToken(tok: Record<string, number>, id: string, all = false) {
+  return { ...tok, [id]: all ? 0 : Math.max(0, (tok[id] ?? 0) - 1) };
+}
 
 /** The item an action spends, if it is linked to one. */
 export const linkedItem = (s: Session, charId: string, a: Ability) =>

@@ -1,5 +1,5 @@
 import "./style.css";
-import { CHARACTERS, type Ability } from "./data";
+import { CHARACTERS, GROUP_MAX, type Ability } from "./data";
 import { closeSheet } from "./popovers";
 import { startSession, type Session } from "./session";
 import { el, icon } from "./ui";
@@ -42,9 +42,19 @@ function abilities(title: string, cls: string, items: Ability[]) {
   );
 }
 
-function stat(label: string, value: string, ico?: HTMLElement) {
-  return el("div", { className: "stat" }, ico, el("span", { className: "dmg-label", textContent: label }), el("strong", { textContent: value }));
+/** One line of the sheet: label, bar scaled to the group's best, value. */
+function sbRow(label: string, value: number, max: number, kind: string, text: string, ico?: HTMLElement) {
+  const fill = el("span", { className: "fill" });
+  fill.style.width = `${Math.min(100, (value / max) * 100)}%`;
+  return el(
+    "div",
+    { className: "sb-row" },
+    el("span", { className: "sb-label" }, ico, label),
+    el("span", { className: `bar ${kind}` }, fill),
+    el("strong", { textContent: text }),
+  );
 }
+
 
 function render() {
   const close = el("button", { className: "t-btn", textContent: "✕", title: "Fermer" });
@@ -57,21 +67,18 @@ function render() {
       el("div", { className: "sheet-head" }, el("span", { className: "avatar", textContent: c.emoji }), el("h2", { textContent: c.name }), close),
       el(
         "div",
-        { className: "stats" },
-        stat("PV", String(c.hp), icon("heart", "ico sm")),
-        stat("PSY", String(c.psy), icon("psy", "ico sm")),
-        c.rage ? stat("Rage", String(c.rage), icon("rage", "ico sm")) : null,
-      ),
-      el(
-        "div",
-        { className: "stats" },
-        stat("Physique 💪", `${c.attrs.physique}%`),
-        stat("Mental 🧠", `${c.attrs.mental}%`),
-        stat("Social 🦚", `${c.attrs.social}%`),
+        { className: "sheet-bars" },
+        sbRow("PV", c.hp, GROUP_MAX.hp, "hp", String(c.hp), icon("heart", "ico xs")),
+        sbRow("PSY", c.psy, GROUP_MAX.psy, "psy", String(c.psy), icon("psy", "ico xs")),
+        c.rage ? sbRow("Rage", c.rage, c.rage, "rage", String(c.rage), icon("rage", "ico xs")) : null,
+        el("div", { className: "sb-sep" }),
+        sbRow("Physique", c.attrs.physique, 100, "attr", `${c.attrs.physique}%`),
+        sbRow("Mental", c.attrs.mental, 100, "attr", `${c.attrs.mental}%`),
+        sbRow("Social", c.attrs.social, 100, "attr", `${c.attrs.social}%`),
       ),
       el("section", { className: "section" }, el("h3", { textContent: "Avantages" }), chips(c.advantages)),
       el("section", { className: "section" }, el("h3", { textContent: "Difficultés" }), chips(c.difficulties, "bad")),
-      el("section", { className: "section" }, el("h3", { textContent: "Équipement" }), chips(inv.filter((i) => i.kind !== "conso").map((i) => i.name))),
+      el("section", { className: "section" }, el("h3", { textContent: "Équipement" }), chips([...(c.tokens ?? []).map((t) => t.name), ...inv.filter((i) => i.fixed).map((i) => i.name)])),
       abilities("Compétences", "sec-skill", c.skills),
       abilities("Actions bonus", "sec-bonus", c.bonus),
       abilities("Réactions", "sec-react", c.reactions),

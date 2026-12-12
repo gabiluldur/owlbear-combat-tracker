@@ -1,0 +1,51 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; }
+body { display: grid; place-items: center; padding: 14px; font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
+#app { width: 100%; height: 100%; display: grid; }
+.box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 32px 30px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #1c2a5a 0%, #121b3d 55%, #0b1130 100%);
+  border: 3px solid #e9e2c8;
+  box-shadow:
+    0 0 0 2px #0b1130,
+    0 0 0 5px #8f7a43,
+    inset 0 0 0 2px #0b1130,
+    inset 0 0 0 3px rgba(233, 226, 200, 0.35),
+    0 18px 50px rgba(0, 0, 0, 0.6);
+  color: #f3efe0;
+  cursor: pointer;
+  animation: open 0.35s ease-out;
+  overflow: hidden;
+}
+@keyframes open {
+  from { transform: scaleY(0.05); opacity: 0; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+.corner { position: absolute; width: 10px; height: 10px; background: #d9b65d; transform: rotate(45deg); }
+.tl { top: 6px; left: 6px; } .tr { top: 6px; right: 6px; } .bl { bottom: 6px; left: 6px; } .br { bottom: 6px; right: 6px; }
+h1 {
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(217, 182, 93, 0.45);
+  color: #f1cf73;
+  font-size: 22px;
+  font-variant: small-caps;
+  letter-spacing: 1.5px;
+  text-shadow: 0 2px 0 #000;
+}
+.text {
+  flex: 1;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-y: auto;
+  text-shadow: 0 1px 0 #000;
+}
+.more { position: absolute; right: 22px; bottom: 10px; color: #f1cf73; font-size: 14px; opacity: 0; }
+.box.done .more { animation: blink 0.9s steps(2) infinite; }
+@keyframes blink { 0% { opacity: 1; } 100% { opacity: 0; } }

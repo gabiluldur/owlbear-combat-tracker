@@ -16,6 +16,14 @@ export interface Resources {
   hp: number;
   psy: number;
   rage: number;
+  /** Permanent tokens left (Fiole, Flûte, Saké), by token id. */
+  tok: Record<string, number>;
+}
+
+/** A player's reaction signal (anti-spam on the sender side). */
+export interface Reaction {
+  id: string;
+  at: number;
 }
 
 /** A player's end of turn: the skill and optional bonus action they confirmed. */
@@ -57,6 +65,7 @@ export interface Snapshot {
   inv: Record<string, Item[]>;
   init: Record<string, number | null>;
   ready: Record<string, Ready | null>;
+  react: Record<string, Reaction | null>;
   gm: GmState;
 }
 
@@ -67,6 +76,7 @@ export interface Patch {
   inv?: Record<string, Item[]>;
   init?: Record<string, number | null>;
   ready?: Record<string, Ready | null>;
+  react?: Record<string, Reaction | null>;
   gm?: GmState;
 }
 
@@ -83,9 +93,9 @@ export interface Store {
 export const NS = "com.gabiluldur.tour-par-tour";
 const TURN_KEY = `${NS}/turn`;
 const GM_KEY = `${NS}/gm`;
-type Kind = "used" | "res" | "inv" | "init" | "ready";
-// "inv2": inventories restart from the updated sheet defaults.
-const key = (kind: Kind, charId: string) => `${NS}/${kind === "inv" ? "inv2" : kind}/${charId}`;
+type Kind = "used" | "res" | "inv" | "init" | "ready" | "react";
+// "inv3": inventories restart from the updated sheet defaults.
+const key = (kind: Kind, charId: string) => `${NS}/${kind === "inv" ? "inv3" : kind}/${charId}`;
 
 export const emptyTurn = (): TurnState => ({ round: 0, phase: "allies", activeId: null, initiative: {} });
 
@@ -109,6 +119,7 @@ function fromRecord(meta: Record<string, unknown>): Snapshot {
     inv: {},
     init: {},
     ready: {},
+    react: {},
     gm: { enemies: Array.isArray(gm?.enemies) ? gm.enemies : [] },
   };
   for (const c of CHARACTERS) {
@@ -119,6 +130,9 @@ function fromRecord(meta: Record<string, unknown>): Snapshot {
       hp: typeof res?.hp === "number" ? res.hp : c.hp,
       psy: typeof res?.psy === "number" ? res.psy : c.psy,
       rage: typeof res?.rage === "number" ? res.rage : 0,
+      tok: Object.fromEntries(
+        (c.tokens ?? []).map((t) => [t.id, typeof res?.tok?.[t.id] === "number" ? res.tok[t.id] : t.max]),
+      ),
     };
     const inv = meta[key("inv", c.id)];
     snap.inv[c.id] = Array.isArray(inv) ? (inv as Item[]) : c.inventory.map((i) => ({ ...i }));
@@ -126,6 +140,8 @@ function fromRecord(meta: Record<string, unknown>): Snapshot {
     snap.init[c.id] = typeof init === "number" ? init : null;
     const ready = meta[key("ready", c.id)] as Ready | null | undefined;
     snap.ready[c.id] = ready && typeof ready.round === "number" ? ready : null;
+    const react = meta[key("react", c.id)] as Reaction | null | undefined;
+    snap.react[c.id] = react && typeof react.at === "number" ? react : null;
   }
   return snap;
 }
@@ -134,7 +150,7 @@ function toRecord(patch: Patch): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (patch.turn) out[TURN_KEY] = patch.turn;
   if (patch.gm) out[GM_KEY] = patch.gm;
-  for (const kind of ["used", "res", "inv", "init", "ready"] as const) {
+  for (const kind of ["used", "res", "inv", "init", "ready", "react"] as const) {
     for (const [id, v] of Object.entries(patch[kind] ?? {})) out[key(kind, id)] = v;
   }
   return out;
@@ -148,6 +164,7 @@ export function merge(snap: Snapshot, patch: Patch): Snapshot {
     inv: { ...snap.inv, ...patch.inv },
     init: { ...snap.init, ...patch.init },
     ready: { ...snap.ready, ...patch.ready },
+    react: { ...snap.react, ...patch.react },
     gm: patch.gm ?? snap.gm,
   };
 }

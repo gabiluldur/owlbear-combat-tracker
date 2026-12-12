@@ -1,5 +1,6 @@
 import "./style.css";
-import { closeGm } from "./popovers";
+import OBR from "@owlbear-rodeo/sdk";
+import { closeGm, LETTER_CHANNEL, openLetter, type Letter } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Check, Enemy } from "./store";
 import { confirmButton, el } from "./ui";
@@ -8,6 +9,76 @@ document.body.classList.add("gm-page");
 const app = document.getElementById("app")!;
 let s: Session;
 let editingHp: string | null = null;
+let tab: "enemies" | "msg" = "enemies";
+
+/* ---------- message (old-RPG letter to chosen players) ---------- */
+
+interface Target {
+  id: string;
+  name: string;
+}
+let me: Target = { id: "local-me", name: "Moi" };
+let players: Target[] = [];
+const draft = { to: new Set<string>(), title: "", text: "" };
+let sent = false;
+
+async function loadPlayers() {
+  if (!OBR.isAvailable) {
+    players = [
+      { id: "p1", name: "Tilun" },
+      { id: "p2", name: "Grim" },
+    ];
+    return;
+  }
+  me = { id: await OBR.player.getId(), name: "Moi" };
+  const update = (list: { id: string; name: string }[]) => {
+    players = list.map((p) => ({ id: p.id, name: p.name }));
+    if (tab === "msg") renderNow();
+  };
+  update(await OBR.party.getPlayers());
+  OBR.party.onChange(update);
+}
+
+async function send() {
+  const to = [...draft.to];
+  if (!to.length || !draft.text.trim()) return;
+  const letter: Letter = { to, title: draft.title.trim(), text: draft.text.trim() };
+  if (OBR.isAvailable) await OBR.broadcast.sendMessage(LETTER_CHANNEL, letter, { destination: "ALL" });
+  else if (to.includes(me.id)) openLetter(letter.title, letter.text);
+  draft.text = "";
+  sent = true;
+  renderNow();
+  setTimeout(() => {
+    sent = false;
+    renderNow();
+  }, 2000);
+}
+
+function messageTab() {
+  const who = [me, ...players].map((p) => {
+    const box = el("input", { type: "checkbox", checked: draft.to.has(p.id) });
+    box.addEventListener("change", () => {
+      if (box.checked) draft.to.add(p.id);
+      else draft.to.delete(p.id);
+      renderNow();
+    });
+    return el("label", { className: `who ${p.id === me.id ? "self" : ""}` }, box, el("span", { textContent: p.name }));
+  });
+  const title = el("input", { className: "msg-title", placeholder: "Titre", maxLength: 60, value: draft.title });
+  title.addEventListener("input", () => (draft.title = title.value));
+  const text = el("textarea", { className: "msg-text", placeholder: "Texte", maxLength: 600, value: draft.text });
+  text.addEventListener("input", () => {
+    draft.text = text.value;
+    go.disabled = !draft.to.size || !draft.text.trim();
+  });
+  const go = el("button", {
+    className: `btn primary ${sent ? "ok" : ""}`,
+    textContent: sent ? "Envoyé ✓" : "Envoyer",
+    disabled: !draft.to.size || !draft.text.trim(),
+  });
+  go.addEventListener("click", send);
+  return el("section", { className: "msg" }, el("div", { className: "who-list" }, ...who), title, text, go);
+}
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 const enemies = () => s.snap.gm.enemies;
@@ -129,7 +200,25 @@ function addEnemyForm() {
   return form;
 }
 
+/** Room changes do not redraw the message form, so typing is never interrupted. */
 function render() {
+  if (tab === "msg") return;
+  renderNow();
+}
+
+function tabs() {
+  const b = (id: typeof tab, label: string) => {
+    const x = el("button", { className: `tab ${tab === id ? "on" : ""}`, textContent: label });
+    x.addEventListener("click", () => {
+      tab = id;
+      renderNow();
+    });
+    return x;
+  };
+  return el("div", { className: "tabs" }, b("enemies", "👁 Ennemis"), b("msg", "📜 Message"));
+}
+
+function renderNow() {
   const close = el("button", { className: "t-btn", textContent: "✕", title: "Fermer" });
   close.addEventListener("click", closeGm);
   if (!s.isGM) {
@@ -142,10 +231,10 @@ function render() {
     el(
       "div",
       { className: "gm" },
-      el("div", { className: "sheet-head" }, el("h2", { textContent: "👁 Ennemis" }), close),
-      t.round > 0 && t.phase === "allies" && reactionsBlock(),
-      ...enemies().map(enemyCard),
-      addEnemyForm(),
+      el("div", { className: "sheet-head" }, tabs(), close),
+      ...(tab === "msg"
+        ? [messageTab()]
+        : [t.round > 0 && t.phase === "allies" && reactionsBlock(), ...enemies().map(enemyCard), addEnemyForm()]),
     ),
   );
   if (focused) app.querySelector<HTMLInputElement>(`[data-fk="${focused}"]`)?.focus();
@@ -153,5 +242,6 @@ function render() {
 
 startSession(() => render()).then((session) => {
   s = session;
-  render();
+  renderNow();
+  if (s.isGM) loadPlayers();
 });

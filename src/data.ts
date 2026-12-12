@@ -12,20 +12,36 @@ export interface Ability {
   once?: boolean;
   /** Default skill (always available, no cost). */
   base?: boolean;
+  /** Shown under a small heading, e.g. the item the action comes from ("Flûte"). */
+  group?: string;
   /** Inventory item spent when the action is confirmed. */
   item?: string;
-  /** Empties the item instead of spending one unit. */
-  itemAll?: boolean;
+  /** Permanent token spent when the action is confirmed (Fiole, Flûte, Saké). */
+  token?: string;
+  /** Empties the token instead of spending one. */
+  tokenAll?: boolean;
 }
 
 export type ItemKind = "objet" | "conso" | "recharge";
 
-/** Inventory entry. objet = permanent; conso = disappears at 0; recharge = stays at 0, can be refilled to max. */
+/** Inventory entry. objet = kept; conso = disappears at 0; recharge = stays at 0, can be refilled. */
 export interface Item {
   id: string;
   name: string;
   kind: ItemKind;
   qty: number;
+  max: number;
+  /** Starting equipment from the sheet: cannot be deleted. */
+  fixed?: boolean;
+}
+
+export type TokenIcon = "nectar" | "sake" | "flute";
+
+/** Permanent counter shown with its own icons, like rage (Fiole de nectar, Flûte, Saké). */
+export interface Token {
+  id: string;
+  name: string;
+  icon: TokenIcon;
   max: number;
 }
 
@@ -37,6 +53,7 @@ export interface Character {
   psy: number;
   /** Max rage level, only for characters that have rage. */
   rage?: number;
+  tokens?: Token[];
   attrs: { physique: number; mental: number; social: number };
   advantages: string[];
   difficulties: string[];
@@ -50,6 +67,10 @@ export interface Character {
   damage: { base: string; bonus: string; bonusNote?: string; tiers?: [string, string][] };
 }
 
+const fixed = (id: string, name: string): Item => ({ id, name, kind: "objet", qty: 1, max: 1, fixed: true });
+const objet = (id: string, name: string): Item => ({ id, name, kind: "objet", qty: 1, max: 1 });
+const conso = (id: string, name: string, n: number): Item => ({ id, name, kind: "conso", qty: n, max: n });
+
 export const CHARACTERS: Character[] = [
   {
     id: "crocus",
@@ -57,18 +78,18 @@ export const CHARACTERS: Character[] = [
     emoji: "🐹",
     hp: 14,
     psy: 20,
+    tokens: [{ id: "fiole", name: "Fiole de nectar", icon: "nectar", max: 1 }],
     attrs: { physique: 70, mental: 40, social: 60 },
     advantages: ["Discrétion", "Précision", "Débrouillard", "Rapiéçage", "Esquive"],
     difficulties: ["Peur des félins"],
     inventory: [
-      { id: "crocus-fiole", name: "Fiole de nectar", kind: "recharge", qty: 1, max: 1 },
-      { id: "crocus-sarbacane", name: "Sarbacane de verre", kind: "conso", qty: 1, max: 1 },
-      { id: "crocus-aiguille", name: "Aiguille et fil de qualité", kind: "objet", qty: 1, max: 1 },
-      { id: "crocus-clairon", name: "Petit clairon en cuivre", kind: "objet", qty: 1, max: 1 },
+      conso("crocus-sarbacane", "Sarbacane de verre", 5),
+      fixed("crocus-aiguille", "Aiguille et fil de qualité"),
+      fixed("crocus-clairon", "Petit clairon en cuivre"),
     ],
     skills: [{ id: "crocus-regard-preste", name: "Regard Preste", cost: "PSY 5", note: "+d6" }],
     bonus: [
-      { id: "crocus-fiole-nectar", name: "Fiole de Nectar", cost: "PSY 2", item: "crocus-fiole" },
+      { id: "crocus-fiole-nectar", name: "Fiole de Nectar", cost: "PSY 2", token: "fiole" },
       { id: "crocus-sarbacane", name: "Sarbacane de Verre", item: "crocus-sarbacane" },
       { id: "crocus-clairon", name: "Clairon de Victoire" },
     ],
@@ -88,9 +109,9 @@ export const CHARACTERS: Character[] = [
     advantages: ["Chamanisme", "Herboristerie", "Connexion spirituelle", "Empathie"],
     difficulties: ["Écho empathique"],
     inventory: [
-      { id: "akane-tambours", name: "Tambours sacrés", kind: "objet", qty: 1, max: 1 },
-      { id: "akane-sacoche", name: "Sacoche d'herboriste", kind: "objet", qty: 1, max: 1 },
-      { id: "akane-serpe", name: "Serpe familiale", kind: "objet", qty: 1, max: 1 },
+      fixed("akane-tambours", "Tambours sacrés"),
+      fixed("akane-sacoche", "Sacoche d'herboriste"),
+      fixed("akane-serpe", "Serpe familiale"),
     ],
     skills: [
       { id: "akane-tambour-esprits", name: "Tambour des Esprits", cost: "PSY dX" },
@@ -117,25 +138,28 @@ export const CHARACTERS: Character[] = [
     emoji: "✨",
     hp: 16,
     psy: 26,
+    tokens: [{ id: "flute", name: "Flûte", icon: "flute", max: 3 }],
     attrs: { physique: 60, mental: 70, social: 40 },
     advantages: ["Discrétion", "Endurance", "Crochetage", "Cuisine de survie", "Initiative (1er)"],
     difficulties: ["Phobie sociale", "Peur de la bête (Gokan Rage 2)"],
     inventory: [
-      { id: "tilun-flute", name: "Flûte", kind: "recharge", qty: 3, max: 3 },
-      { id: "tilun-explosifs", name: "Explosifs", kind: "conso", qty: 4, max: 4 },
-      { id: "tilun-cuisine", name: "Cuisine de poche", kind: "objet", qty: 1, max: 1 },
-      { id: "tilun-kit", name: "Kit de crochetage", kind: "objet", qty: 1, max: 1 },
-      { id: "tilun-chaussant", name: "Chaussant de lutin", kind: "objet", qty: 1, max: 1 },
+      conso("tilun-explosifs", "Explosifs", 4),
+      conso("tilun-parchemin", "Parchemin de boule de...", 1),
+      fixed("tilun-cuisine", "Cuisine de poche"),
+      fixed("tilun-kit", "Kit de crochetage"),
+      fixed("tilun-chaussant", "Chaussant de lutin"),
     ],
     alwaysFirst: true,
     skills: [
       { id: "tilun-teleportation", name: "Téléportation d'objet", cost: "PSY 3" },
       { id: "tilun-hallucination", name: "Hallucination Gnadéneïkoul", cost: "PSY 6" },
       { id: "tilun-animation", name: "Animation d'objet (petits)", cost: "PSY 4" },
-      { id: "tilun-triolet", name: "Triolet Arcanique", note: "4d4 dégâts magiques", cost: "Flûte : tout", item: "tilun-flute", itemAll: true },
-      { id: "tilun-arpiege", name: "Arpiège Détonant", note: "Piège · 2d10 magiques (dégâts alliés) · 3 m", cost: "Flûte : 1", item: "tilun-flute" },
     ],
-    bonus: [{ id: "tilun-analyser", name: "Analyser" }],
+    bonus: [
+      { id: "tilun-triolet", group: "Flûte", name: "Triolet Arcanique", note: "4d4 dégâts magiques · toute la flûte", token: "flute", tokenAll: true },
+      { id: "tilun-arpiege", group: "Flûte", name: "Arpiège Détonant", note: "Piège · 2d10 (dégâts alliés) · 3 m", token: "flute" },
+      { id: "tilun-analyser", name: "Analyser" },
+    ],
     reactions: [
       { id: "tilun-controle-lames", name: "Contrôle des lames", note: "Perturbe un coup armé + 1 niv. de combat allié" },
       { id: "tilun-permutation", name: "Permutation objet – personne", once: true },
@@ -149,13 +173,14 @@ export const CHARACTERS: Character[] = [
     hp: 24,
     psy: 20,
     rage: 5,
+    tokens: [{ id: "sake", name: "Saké", icon: "sake", max: 3 }],
     attrs: { physique: 75, mental: 55, social: 40 },
     advantages: ["Intimidation +5 % (araignée)", "Peau de pierre", "Méditation", "Survie"],
     difficulties: ["Corruption démoniaque"],
     inventory: [
-      { id: "gokan-sake", name: "Saké", kind: "objet", qty: 1, max: 1 },
-      { id: "gokan-chapelets", name: "Chapelets de méditation (+2 PSY)", kind: "objet", qty: 1, max: 1 },
-      { id: "gokan-clochettes", name: "Clochettes Kagura Suzu", kind: "objet", qty: 1, max: 1 },
+      fixed("gokan-chapelets", "Chapelets de méditation (+2 PSY)"),
+      fixed("gokan-clochettes", "Clochettes Kagura Suzu"),
+      objet("gokan-collier", "Collier de Harpos (1 Valeur richesse)"),
     ],
     skills: [
       { id: "gokan-pugilat", name: "Pugilat", base: true },
@@ -163,7 +188,7 @@ export const CHARACTERS: Character[] = [
       { id: "gokan-kick-haine", name: "Kick de Haine", cost: "PSY 5", note: "Projection en l'air 2d6" },
     ],
     bonus: [
-      { id: "gokan-sake", name: "Saké", cost: "PSY 2", note: "+1 Rage" },
+      { id: "gokan-sake", name: "Saké", cost: "PSY 2", note: "+1 Rage", token: "sake" },
       { id: "gokan-oeil-shuen", name: "Œil de Shūen", cost: "PSY 1d4", note: "Ignore la DEF" },
       { id: "gokan-apaisement", name: "Apaisement", cost: "PSY 4", note: "−1 Rage = Anticipation" },
     ],
@@ -182,17 +207,19 @@ export const CHARACTERS: Character[] = [
     advantages: ["Intimidation", "Résistance", "Criminalité de rue", "Bagarreur"],
     difficulties: ["Rédemption forcée"],
     inventory: [
-      { id: "grim-marteau", name: "Lourd marteau de guerre béni", kind: "objet", qty: 1, max: 1 },
-      { id: "grim-armure", name: "Armure lourde usée", kind: "objet", qty: 1, max: 1 },
-      { id: "grim-kit", name: "Kit de crochetage foutu & pied de biche", kind: "objet", qty: 1, max: 1 },
+      fixed("grim-bouclier", "Bouclier du Pèlerin"),
+      fixed("grim-marteau", "Lourd marteau de guerre béni"),
+      fixed("grim-armure", "Armure lourde usée"),
+      fixed("grim-kit", "Kit de crochetage foutu & pied de biche"),
+      objet("grim-collier", "Collier de chef de tribu Gnoll"),
     ],
     skills: [
       { id: "grim-protection-juste", name: "Protection du Juste", cost: "PSY 4", note: "1 tour : HIT = DEF" },
       { id: "grim-jugement-divin", name: "Jugement Divin", cost: "PSY 4", note: "d6 + 50 % Stun" },
     ],
     bonus: [
-      { id: "grim-dash-bouclier", name: "Dash Bouclier", note: "d10", once: true },
-      { id: "grim-devotion", name: "Dévotion", note: "50 % PSY" },
+      { id: "grim-dash-bouclier", group: "Bouclier du Pèlerin", name: "Pas de l'Aube", note: "Dash dans la direction visée · 1d10", once: true },
+      { id: "grim-devotion", group: "Bouclier du Pèlerin", name: "Dévotion", note: "Transmet 50 % PSY à un allié" },
     ],
     reactions: [
       { id: "grim-coup-bouclier", name: "Coup de bouclier", note: "Si dégât reçu en DEF : −1 niv. de combat ennemi" },
@@ -201,6 +228,12 @@ export const CHARACTERS: Character[] = [
     damage: { base: "6", bonus: "1d8" },
   },
 ];
+
+/** Highest values in the group, so bars compare characters with each other. */
+export const GROUP_MAX = {
+  hp: Math.max(...CHARACTERS.map((c) => c.hp)),
+  psy: Math.max(...CHARACTERS.map((c) => c.psy)),
+};
 
 const norm = (s: string) =>
   s

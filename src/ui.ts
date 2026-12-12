@@ -10,7 +10,8 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-export function icon(name: "heart" | "psy" | "rage" | "bag" | "potion", className = "ico") {
+export type IconName = "heart" | "psy" | "rage" | "bag" | "potion" | "nectar" | "sake" | "flute";
+export function icon(name: IconName, className = "ico") {
   return el("img", { className, src: new URL(`icons/${name}.svg`, location.href).href, alt: "", draggable: false });
 }
 
@@ -75,4 +76,26 @@ export function rollD20() {
   do crypto.getRandomValues(b);
   while (b[0] >= 240);
   return (b[0] % 20) + 1;
+}
+
+/** Quick rising "whoosh" for a reaction. */
+export function playReact() {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") audio.resume();
+    const t = audio.currentTime + 0.02;
+    const o = audio.createOscillator();
+    const g = audio.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(330, t);
+    o.frequency.exponentialRampToValueAtTime(1320, t + 0.18);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.12, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.connect(g).connect(audio.destination);
+    o.start(t);
+    o.stop(t + 0.4);
+  } catch {
+    /* no sound available */
+  }
 }

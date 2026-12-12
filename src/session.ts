@@ -17,7 +17,7 @@ export async function startSession(render: () => void): Promise<Session> {
   const isGM = store.role === "GM";
   const s: Session = {
     store,
-    snap: { turn: emptyTurn(), used: {}, res: {}, inv: {}, init: {}, ready: {}, gm: { enemies: [] } },
+    snap: { turn: emptyTurn(), used: {}, res: {}, inv: {}, init: {}, ready: {}, react: {}, gm: { enemies: [] } },
     me: isGM ? undefined : characterForPlayer(store.playerName),
     isGM,
     canEdit: (id) => isGM || s.me?.id === id,

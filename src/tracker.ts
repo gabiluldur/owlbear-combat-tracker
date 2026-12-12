@@ -5,7 +5,7 @@ import { addItem, NAME_MAX, refillItem, removeItem, useItem } from "./inventory"
 import { getCorner, nextCorner, openGm, openSheet, openTracker, TRACKER_ID } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Resources } from "./store";
-import { confirmButton, el, icon, playChime } from "./ui";
+import { confirmButton, el, icon, playChime, playReact, type IconName } from "./ui";
 
 document.body.classList.add("tracker-page");
 const app = document.getElementById("app")!;
@@ -14,6 +14,8 @@ let selected = "";
 let editing: string | null = null; // "hp" | "psy" while typing a value
 let adding = false;
 let lastActive: string | null = null;
+const seenReact: Record<string, number> = {};
+let reactReady = false;
 
 const UI = "tpt-ui/";
 const pref = (k: string, d: boolean) => (localStorage.getItem(UI + k) ?? String(d)) === "true";
@@ -100,6 +102,28 @@ function rageRow(c: Character) {
   );
 }
 
+/** Permanent tokens (Fiole, Flûte, Saké): click an icon to set how many are left. */
+function tokenRow(c: Character, t: NonNullable<Character["tokens"]>[number]) {
+  const value = s.snap.res[c.id].tok[t.id] ?? 0;
+  const edit = s.canEdit(c.id);
+  const setTok = (n: number) => setRes(c, { tok: { ...s.snap.res[c.id].tok, [t.id]: n } });
+  return el(
+    "div",
+    { className: "g-row", title: t.name },
+    el(
+      "span",
+      { className: "pips" },
+      ...Array.from({ length: t.max }, (_, i) => {
+        const b = el("button", { className: `pip ${i < value ? "on" : ""}`, disabled: !edit, title: t.name }, icon(t.icon as IconName));
+        b.addEventListener("click", () => setTok(value === i + 1 ? i : i + 1));
+        return b;
+      }),
+    ),
+    el("span", { className: "tok-name", textContent: t.name }),
+    el("span", { className: "val" }, String(value), el("small", { textContent: `/${t.max}` })),
+  );
+}
+
 /* ---------- group overview ---------- */
 
 function group() {
@@ -153,7 +177,7 @@ function itemRow(c: Character, i: Item) {
     units(i),
     edit && i.kind !== "objet" && i.qty > 0 && confirmButton(`use-${i.id}`, "Utiliser", () => useItem(s, c.id, i.id), render, "mini"),
     edit && i.kind === "recharge" && i.qty < i.max && btn("↻", "Remplir", () => refillItem(s, c.id, i.id), "mini"),
-    edit && confirmButton(`del-${i.id}`, "✕", () => removeItem(s, c.id, i.id), render, "mini ghost"),
+    edit && !i.fixed && confirmButton(`del-${i.id}`, "✕", () => removeItem(s, c.id, i.id), render, "mini ghost"),
   );
 }
 
@@ -268,6 +292,14 @@ function render() {
   const active = s.snap.turn.round > 0 ? s.snap.turn.activeId : null;
   if (s.me && active === s.me.id && lastActive !== active) playChime();
   lastActive = active;
+  // Reaction sound for everyone when someone reacts.
+  for (const ch of CHARACTERS) {
+    const r = s.snap.react[ch.id];
+    if (!r || seenReact[ch.id] === r.at) continue;
+    seenReact[ch.id] = r.at;
+    if (reactReady) playReact();
+  }
+  reactReady = true;
 
   const c = s.isGM ? char() : s.me;
   app.replaceChildren(
@@ -278,7 +310,14 @@ function render() {
       !minimized && (groupOpen || !c) && group(),
       !minimized &&
         c &&
-        el("section", { className: "card gauges" }, gaugeRow(c, "hp"), gaugeRow(c, "psy"), !!c.rage && rageRow(c)),
+        el(
+          "section",
+          { className: "card gauges" },
+          gaugeRow(c, "hp"),
+          gaugeRow(c, "psy"),
+          !!c.rage && rageRow(c),
+          ...(c.tokens ?? []).map((t) => tokenRow(c, t)),
+        ),
       !minimized && c && inventory(c),
     ),
   );

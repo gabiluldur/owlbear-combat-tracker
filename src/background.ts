@@ -1,13 +1,21 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { CHARACTERS, characterForPlayer } from "./data";
-import { openTracker } from "./popovers";
+import { LETTER_CHANNEL, openGm, openLetter, openTracker, type Letter } from "./popovers";
 import { createStore, type Snapshot } from "./store";
 
-// Runs for everyone in the room: puts the tracker on screen, and announces turns.
+// Runs for everyone in the room: puts the tracker on screen, announces turns and reactions,
+// opens the GM window when the phase changes, and shows GM messages.
 OBR.onReady(async () => {
   openTracker();
   const store = await createStore();
-  const me = store.role === "GM" ? undefined : characterForPlayer(store.playerName);
+  const isGM = store.role === "GM";
+  const me = isGM ? undefined : characterForPlayer(store.playerName);
+  const myId = await OBR.player.getId();
+
+  OBR.broadcast.onMessage(LETTER_CHANNEL, (ev) => {
+    const l = ev.data as Letter;
+    if (l?.to?.includes(myId)) openLetter(l.title, l.text);
+  });
 
   const readyKey = (s: Snapshot) => {
     const t = s.turn;
@@ -22,12 +30,21 @@ OBR.onReady(async () => {
     if (me && t.round > 0 && t.phase === "allies" && t.activeId === me.id && (was.activeId !== me.id || was.round !== t.round)) {
       OBR.notification.show("C'est ton tour !", "INFO");
     }
-    if (store.role === "GM") {
+    for (const c of CHARACTERS) {
+      const r = snap.react[c.id];
+      if (r && r.at !== prev.react[c.id]?.at) {
+        const a = c.reactions.find((x) => x.id === r.id);
+        OBR.notification.show(`🪃 ${c.name} : ${a?.name ?? "réaction"}`, "WARNING");
+      }
+    }
+    if (isGM) {
       const k = readyKey(snap);
       if (k && k !== readyKey(prev)) {
         const c = CHARACTERS.find((x) => x.id === t.activeId);
         OBR.notification.show(`${c?.name ?? "?"} est prêt`, "SUCCESS");
       }
+      // Enemy phase: enemies window. Back to the players: their reactions in the same window.
+      if (t.round > 0 && (t.phase !== was.phase || was.round === 0)) openGm();
     }
     prev = snap;
   });

@@ -13,6 +13,7 @@ export default defineConfig({
         sheet: "sheet.html",
         background: "background.html",
         gm: "gm.html",
+        letter: "letter.html",
       },
     },
   },

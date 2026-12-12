@@ -4,6 +4,8 @@ import { NS } from "./store";
 export const TRACKER_ID = `${NS}/tracker`;
 export const SHEET_ID = `${NS}/sheet`;
 export const GM_ID = `${NS}/gm`;
+export const LETTER_ID = `${NS}/letter`;
+export const LETTER_CHANNEL = `${NS}/letter`;
 export const TRACKER_WIDTH = 300;
 
 const page = (name: string) => new URL(name, location.href).href;
@@ -94,5 +96,37 @@ export async function openGm() {
 
 export function closeGm() {
   if (OBR.isAvailable) OBR.popover.close(GM_ID);
+  else window.close();
+}
+
+export interface Letter {
+  to: string[];
+  title: string;
+  text: string;
+}
+
+/** Shows a GM message in the middle of the screen. */
+export async function openLetter(title: string, text: string) {
+  const url = page(`letter.html?t=${encodeURIComponent(title)}&m=${encodeURIComponent(text)}`);
+  if (!OBR.isAvailable) {
+    window.open(url, "letter");
+    return;
+  }
+  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  await OBR.popover.open({
+    id: LETTER_ID,
+    url,
+    width: Math.min(560, w - 40),
+    height: Math.min(380, h - 40),
+    anchorReference: "POSITION",
+    anchorPosition: { left: w / 2, top: h / 2 },
+    anchorOrigin: { horizontal: "CENTER", vertical: "CENTER" },
+    transformOrigin: { horizontal: "CENTER", vertical: "CENTER" },
+    hidePaper: true,
+  });
+}
+
+export function closeLetter() {
+  if (OBR.isAvailable) OBR.popover.close(LETTER_ID);
   else window.close();
 }

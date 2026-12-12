@@ -1,10 +1,10 @@
 import "./style.css";
 import { CHARACTERS, type Ability, type Character, type Item } from "./data";
-import { linkedItem, spent, usable } from "./inventory";
+import { linkedItem, spent, spentToken, usable } from "./inventory";
 import { openGm, openSheet, openTracker } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Patch } from "./store";
-import { el, icon, rollD20 } from "./ui";
+import { el, icon, rollD20, type IconName } from "./ui";
 
 const app = document.getElementById("app")!;
 let S: Session;
@@ -12,6 +12,14 @@ let confirmEnd = false;
 let invOpen = false;
 /** What the active player is picking for their turn (local until confirmed). */
 let pick: { key: string; skill: string | null; bonus: string | null } = { key: "", skill: null, bonus: null };
+
+/** Anti-spam: a player can signal one reaction every few seconds. */
+const REACT_COOLDOWN = 6000;
+let cooldownUntil = 0;
+/** Reactions that just fired, highlighted for everyone for a few seconds. */
+const fired: Record<string, { id: string; until: number }> = {};
+const seenReact: Record<string, number> = {};
+let reactReady = false;
 
 const isGM = () => S.isGM;
 const byId = (id: string | null) => CHARACTERS.find((c) => c.id === id);
@@ -52,6 +60,18 @@ function picking(c: Character) {
 
 const items = (c: Character) => S.snap.inv[c.id] ?? [];
 const linkedIds = (c: Character) => new Set([...c.skills, ...c.bonus].map((a) => a.item).filter(Boolean));
+
+/** Rows with a small heading before each group of actions ("Flûte :"). */
+function grouped(list: Ability[], row: (a: Ability) => Node): Node[] {
+  const out: Node[] = [];
+  let last: string | undefined;
+  for (const a of list) {
+    if (a.group && a.group !== last) out.push(el("div", { className: "group-label", textContent: `${a.group} :` }));
+    last = a.group;
+    out.push(row(a));
+  }
+  return out;
+}
 /** Usable items not already behind an action of their own (Fiole, Flûte...). */
 const freeItems = (c: Character) => items(c).filter((i) => usable(i) && !linkedIds(c).has(i.id));
 
@@ -115,6 +135,29 @@ function toggleOnce(c: Character, a: Ability) {
   S.commit({ used: { [c.id]: used ? list.filter((x) => x !== a.id) : [...list, a.id] } });
 }
 
+function fireReaction(c: Character, a: Ability) {
+  if (Date.now() < cooldownUntil) return;
+  cooldownUntil = Date.now() + REACT_COOLDOWN;
+  setTimeout(render, REACT_COOLDOWN + 50);
+  const used = S.snap.used[c.id] ?? [];
+  const patch: Patch = { react: { [c.id]: { id: a.id, at: Date.now() } } };
+  if (a.once && !used.includes(a.id)) patch.used = { [c.id]: [...used, a.id] };
+  S.commit(patch);
+}
+
+/** Notices reactions sent by anyone since last render. */
+function trackReactions() {
+  for (const c of CHARACTERS) {
+    const r = S.snap.react[c.id];
+    if (!r || seenReact[c.id] === r.at) continue;
+    seenReact[c.id] = r.at;
+    if (!reactReady) continue;
+    fired[c.id] = { id: r.id, until: Date.now() + 5000 };
+    setTimeout(render, 5050);
+  }
+  reactReady = true;
+}
+
 function togglePick(kind: "skill" | "bonus", id: string) {
   pick[kind] = pick[kind] === id ? null : id;
   render();
@@ -127,11 +170,16 @@ function confirmTurn(c: Character) {
   const used = S.snap.used[c.id] ?? [];
   const newUsed = [...used, ...chosen.filter((a) => a.once && !used.includes(a.id)).map((a) => a.id)];
   let inv = items(c);
-  for (const a of chosen) if (a.item) inv = spent(inv, a.item, a.itemAll);
+  let tok = S.snap.res[c.id].tok;
+  for (const a of chosen) {
+    if (a.item) inv = spent(inv, a.item);
+    if (a.token) tok = spentToken(tok, a.token, a.tokenAll);
+  }
   if (pick.bonus?.startsWith("item:")) inv = spent(inv, pick.bonus.slice(5));
   const patch: Patch = {
     used: { [c.id]: newUsed },
     inv: { [c.id]: inv },
+    res: { [c.id]: { ...S.snap.res[c.id], tok } },
     ready: { [c.id]: { round: S.snap.turn.round, skill: pick.skill, bonus: pick.bonus } },
   };
   S.commit(patch);
@@ -183,26 +231,35 @@ function orderBar() {
 }
 
 function itemBadge(i: Item | undefined) {
-  return el("span", { className: `pill item ${i && i.qty > 0 ? "" : "empty"}` }, icon("potion", "ico xxs"), i ? `${i.qty}/${i.max}` : "0");
+  return el("span", { className: `pill item ${i && i.qty > 0 ? "" : "out"}` }, icon("potion", "ico xxs"), i ? `${i.qty}/${i.max}` : "0");
+}
+
+function tokenBadge(c: Character, id: string) {
+  const t = c.tokens?.find((x) => x.id === id);
+  const n = S.snap.res[c.id].tok[id] ?? 0;
+  return el("span", { className: `pill item ${n > 0 ? "" : "out"}` }, icon((t?.icon ?? "potion") as IconName, "ico xxs"), `${n}/${t?.max ?? 0}`);
 }
 
 function abilityRow(c: Character, a: Ability, kind: "skill" | "bonus" | "react") {
   const used = !!a.once && (S.snap.used[c.id] ?? []).includes(a.id);
   const item = linkedItem(S, c.id, a);
-  const empty = !!a.item && !(item && item.qty > 0);
+  const empty = (!!a.item && !(item && item.qty > 0)) || (!!a.token && !(S.snap.res[c.id].tok[a.token] > 0));
   const ready = readyOf(c);
   const choosing = kind !== "react" && picking(c);
   const picked = choosing ? pick[kind as "skill" | "bonus"] === a.id : !!ready && (ready.skill === a.id || ready.bonus === a.id);
 
+  const cooling = kind === "react" && Date.now() < cooldownUntil;
+  const flash = kind === "react" && fired[c.id]?.id === a.id && fired[c.id].until > Date.now();
   let onClick: (() => void) | null = null;
   if (choosing && !used && !empty) onClick = () => togglePick(kind as "skill" | "bonus", a.id);
-  else if (!choosing && a.once && canToggle(c, used) && (kind === "react" || isGM())) onClick = () => toggleOnce(c, a);
+  else if (kind === "react" && !isGM() && S.me?.id === c.id && !used && !cooling) onClick = () => fireReaction(c, a);
+  else if (!choosing && a.once && isGM()) onClick = () => toggleOnce(c, a);
 
   const showCheck = choosing || !!a.once;
   const row = el(
     onClick ? "button" : "div",
     {
-      className: `ability ${a.once ? "once" : ""} ${used ? "used" : ""} ${empty ? "no-item" : ""} ${onClick ? "clickable" : ""} ${picked ? "picked" : ""} ${choosing ? "radio" : ""}`,
+      className: `ability ${a.once ? "once" : ""} ${used ? "used" : ""} ${empty ? "no-item" : ""} ${onClick ? "clickable" : ""} ${picked ? "picked" : ""} ${choosing ? "radio" : ""} ${flash ? "fired" : ""} ${cooling && S.me?.id === c.id ? "cooling" : ""}`,
     },
     showCheck && el("span", { className: "check", textContent: choosing ? (picked ? "●" : "") : used ? "✓" : "" }),
     el(
@@ -217,6 +274,7 @@ function abilityRow(c: Character, a: Ability, kind: "skill" | "bonus" | "react")
       a.base && el("span", { className: "pill base", textContent: "Défaut" }),
       a.cost && el("span", { className: "pill cost", textContent: a.cost }),
       a.item && itemBadge(item),
+      a.token && tokenBadge(c, a.token),
       a.once && el("span", { className: "pill once", textContent: used ? "Utilisé" : "1C" }),
     ),
   );
@@ -338,8 +396,8 @@ function sheet(c: Character) {
       mine && !readyOf(c) && el("span", { className: "tag you", textContent: "C'est ton tour !" }),
       readyOf(c) && el("span", { className: "tag ok", textContent: "Prêt ✓" }),
     ),
-    section("Compétences", "sec-skill", ...c.skills.map((a) => abilityRow(c, a, "skill"))),
-    section("Actions bonus", "sec-bonus", ...c.bonus.map((a) => abilityRow(c, a, "bonus")), inventoryRow(c)),
+    section("Compétences", "sec-skill", ...grouped(c.skills, (a) => abilityRow(c, a, "skill"))),
+    section("Actions bonus", "sec-bonus", ...grouped(c.bonus, (a) => abilityRow(c, a, "bonus")), inventoryRow(c)),
     damage(c),
   );
 }
@@ -427,6 +485,7 @@ function playerFooter(c: Character) {
 /* ---------- render ---------- */
 
 function render() {
+  trackReactions();
   const t = S.snap.turn;
   if (pick.key !== turnKey()) pick = { key: turnKey(), skill: null, bonus: null };
   const active = t.round > 0 && t.phase === "allies" ? byId(t.activeId) : undefined;
