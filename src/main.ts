@@ -17,8 +17,8 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** Highest priority first; equal priorities keep the order they were added in. */
-const ordered = (s: TurnState) => [...s.windows].sort((a, b) => b.priority - a.priority);
+/** Lowest initiative first; equal values keep the order they were added in. */
+const ordered = (s: TurnState) => [...s.windows].sort((a, b) => a.priority - b.priority);
 
 const toInt = (v: string) => {
   const n = parseInt(v.replace(",", "."), 10);
