@@ -6,21 +6,8 @@ import { NOTES_ID } from "./popovers";
 // Shared free-text notes: bold + a few colors, saved in the room for everyone.
 const KEY = `${NS}/notes`;
 const MAX = 6000;
-const COLORS = ["#e8e8ee", "#ffb347", "#ef6f6c", "#6ea8fe", "#3fd0b6", "#b48cff"];
 
 const app = document.getElementById("app")!;
-app.innerHTML = `
-  <div class="notes-page">
-    <header class="notes-head">
-      <h2>📝 Notes communes</h2>
-      <button class="t-btn" data-close title="Fermer">✕</button>
-    </header>
-    <div class="notes-bar">
-      <button class="nb bold" data-bold title="Gras"><b>B</b></button>
-      ${COLORS.map((c) => `<button class="nb dot" data-color="${c}" style="--c:${c}"></button>`).join("")}
-    </div>
-    <div class="notes-text" contenteditable="true" spellcheck="false"></div>
-  </div>`;
 const text = app.querySelector<HTMLDivElement>(".notes-text")!;
 
 /** Keep only text, line breaks, bold and colors. */
@@ -71,7 +58,7 @@ function save() {
     if (html === lastSaved) return;
     lastSaved = html;
     if (OBR.isAvailable)
-      OBR.room.setMetadata({ [KEY]: html }).catch(() => OBR.notification.show("Notes non enregistrées", "ERROR"));
+      OBR.room.setMetadata({ [KEY]: html }).catch((e) => (document.getElementById("notes-err")!.textContent = `Non enregistré : ${e?.message ?? e}`));
     else localStorage.setItem(KEY, JSON.stringify(html));
   }, 500);
 }
@@ -101,12 +88,13 @@ app.querySelector("[data-close]")!.addEventListener("click", () => {
 });
 
 if (OBR.isAvailable) {
+  const err = (m: string) => (document.getElementById("notes-err")!.textContent = m);
   OBR.onReady(() => {
     OBR.room.onMetadataChange((m) => show(m[KEY]));
     OBR.room
       .getMetadata()
       .then((m) => show(m[KEY]))
-      .catch(() => OBR.notification.show("Notes indisponibles", "ERROR"));
+      .catch((e) => err(`Erreur : ${e?.message ?? e}`));
   });
 } else {
   show(JSON.parse(localStorage.getItem(KEY) ?? "null"));

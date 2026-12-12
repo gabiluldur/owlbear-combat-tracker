@@ -4,9 +4,43 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Notes communes</title>
+    <script>
+      // Shows any loading error inside the window instead of an empty page.
+      window.addEventListener("error", (e) => {
+        const p = document.getElementById("notes-err");
+        if (p) p.textContent = "Erreur : " + (e.message || (e.target && e.target.src) || "chargement");
+      }, true);
+      window.addEventListener("unhandledrejection", (e) => {
+        const p = document.getElementById("notes-err");
+        if (p) p.textContent = "Erreur : " + (e.reason && e.reason.message ? e.reason.message : e.reason);
+      });
+    </script>
+    <style>
+      html, body { margin: 0; height: 100%; background: #121419; color: #e7e9ef; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+      #notes-err { margin: 0 12px; color: #ef6f6c; font-size: 12px; }
+      #notes-err:empty { display: none; }
+    </style>
   </head>
-  <body>
-    <div id="app"></div>
+  <body class="notes-body">
+    <div id="app">
+      <div class="notes-page">
+        <header class="notes-head">
+          <h2>📝 Notes communes</h2>
+          <button class="t-btn" data-close title="Fermer">✕</button>
+        </header>
+        <div class="notes-bar">
+          <button class="nb bold" data-bold title="Gras"><b>B</b></button>
+          <button class="nb dot" data-color="#e8e8ee" style="--c: #e8e8ee"></button>
+          <button class="nb dot" data-color="#ffb347" style="--c: #ffb347"></button>
+          <button class="nb dot" data-color="#ef6f6c" style="--c: #ef6f6c"></button>
+          <button class="nb dot" data-color="#6ea8fe" style="--c: #6ea8fe"></button>
+          <button class="nb dot" data-color="#3fd0b6" style="--c: #3fd0b6"></button>
+          <button class="nb dot" data-color="#b48cff" style="--c: #b48cff"></button>
+        </div>
+        <div class="notes-text" contenteditable="true" spellcheck="false"></div>
+      </div>
+    </div>
+    <p id="notes-err"></p>
     <script type="module" src="/src/notes.ts"></script>
   </body>
 </html>

@@ -829,3 +829,6 @@ button.ability:hover, [class*="sec-"] button.ability:hover { border: 0; backgrou
 .timer-tab .wide { width: 100%; }
 .timer-tab .danger { background: #ef6f6c; }
 .timer-tab .btn.danger, .timer-tab .btn.danger:hover { background: #ef6f6c; border-color: #ef6f6c; }
+
+body.notes-body #app { display: block; height: auto; }
+.notes-page { height: calc(100vh - 4px); }
