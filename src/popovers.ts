@@ -1,0 +1,72 @@
+import OBR from "@owlbear-rodeo/sdk";
+import { NS } from "./store";
+
+export const TRACKER_ID = `${NS}/tracker`;
+export const SHEET_ID = `${NS}/sheet`;
+export const TRACKER_WIDTH = 300;
+
+const page = (name: string) => new URL(name, location.href).href;
+
+export type Corner = "br" | "bl" | "tr";
+const CORNERS: Corner[] = ["br", "bl", "tr"];
+
+export function getCorner(): Corner {
+  const c = localStorage.getItem("tpt-ui/corner") as Corner | null;
+  return c && CORNERS.includes(c) ? c : "br";
+}
+
+/** Opens (or moves) the tracker in a screen corner; it stays open while playing. */
+export async function openTracker(corner: Corner = getCorner(), height = 420) {
+  localStorage.setItem("tpt-ui/corner", corner);
+  if (!OBR.isAvailable) {
+    window.open(page("tracker.html") + location.search, "tracker");
+    return;
+  }
+  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  const right = corner !== "bl";
+  const bottom = corner !== "tr";
+  const origin = {
+    horizontal: right ? ("RIGHT" as const) : ("LEFT" as const),
+    vertical: bottom ? ("BOTTOM" as const) : ("TOP" as const),
+  };
+  await OBR.popover.open({
+    id: TRACKER_ID,
+    url: page("tracker.html"),
+    width: TRACKER_WIDTH,
+    height,
+    anchorReference: "POSITION",
+    anchorPosition: { left: right ? w - 12 : 64, top: bottom ? h - 12 : 64 },
+    anchorOrigin: origin,
+    transformOrigin: origin,
+    disableClickAway: true,
+    hidePaper: true,
+  });
+}
+
+export function nextCorner(c: Corner): Corner {
+  return CORNERS[(CORNERS.indexOf(c) + 1) % CORNERS.length];
+}
+
+export async function openSheet(charId: string) {
+  const url = page(`sheet.html?c=${charId}`);
+  if (!OBR.isAvailable) {
+    window.open(url + "&" + location.search.slice(1), "sheet");
+    return;
+  }
+  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  await OBR.popover.open({
+    id: SHEET_ID,
+    url,
+    width: 440,
+    height: Math.min(720, h - 40),
+    anchorReference: "POSITION",
+    anchorPosition: { left: w / 2, top: h / 2 },
+    anchorOrigin: { horizontal: "CENTER", vertical: "CENTER" },
+    transformOrigin: { horizontal: "CENTER", vertical: "CENTER" },
+  });
+}
+
+export function closeSheet() {
+  if (OBR.isAvailable) OBR.popover.close(SHEET_ID);
+  else window.close();
+}

@@ -1,5 +1,5 @@
 // Combat sheets, transcribed from the "JDR 5 Joueurs STATS" Google Sheet (Fiche Personnage).
-// Only what matters in combat. Counters in parentheses ((0), (5/6), (4)) are left out on purpose.
+// Only what matters in combat.
 
 export interface Ability {
   id: string;
@@ -14,10 +14,30 @@ export interface Ability {
   base?: boolean;
 }
 
+export type ItemKind = "objet" | "conso" | "recharge";
+
+/** Inventory entry. objet = permanent; conso = disappears at 0; recharge = stays at 0, can be refilled to max. */
+export interface Item {
+  id: string;
+  name: string;
+  kind: ItemKind;
+  qty: number;
+  max: number;
+}
+
 export interface Character {
   id: string;
   name: string;
   emoji: string;
+  hp: number;
+  psy: number;
+  /** Max rage level, only for characters that have rage. */
+  rage?: number;
+  attrs: { physique: number; mental: number; social: number };
+  advantages: string[];
+  difficulties: string[];
+  /** Starting inventory, used until the room has its own. */
+  inventory: Item[];
   /** Always plays first in the ally phase, whatever the roll. */
   alwaysFirst?: boolean;
   skills: Ability[];
@@ -31,6 +51,18 @@ export const CHARACTERS: Character[] = [
     id: "crocus",
     name: "Crocus B. M.",
     emoji: "🐹",
+    hp: 14,
+    psy: 20,
+    attrs: { physique: 70, mental: 40, social: 60 },
+    advantages: ["Discrétion", "Précision", "Débrouillard", "Rapiéçage", "Esquive"],
+    difficulties: ["Peur des félins"],
+    inventory: [
+      { id: "crocus-fiole", name: "Fiole de nectar", kind: "recharge", qty: 1, max: 1 },
+      { id: "crocus-sarbacane", name: "Sarbacane de verre", kind: "conso", qty: 1, max: 1 },
+      { id: "crocus-aiguille", name: "Aiguille et fil de qualité", kind: "objet", qty: 1, max: 1 },
+      { id: "crocus-clairon", name: "Petit clairon en cuivre", kind: "objet", qty: 1, max: 1 },
+      { id: "crocus-heaume", name: "Heaume dé à coudre de Tarhok", kind: "objet", qty: 1, max: 1 },
+    ],
     skills: [{ id: "crocus-regard-preste", name: "Regard Preste", cost: "PSY 5", note: "+d6" }],
     bonus: [
       { id: "crocus-fiole-nectar", name: "Fiole de Nectar", cost: "PSY 2" },
@@ -47,6 +79,16 @@ export const CHARACTERS: Character[] = [
     id: "akane",
     name: "Akane",
     emoji: "🥁",
+    hp: 12,
+    psy: 26,
+    attrs: { physique: 65, mental: 65, social: 40 },
+    advantages: ["Chamanisme", "Herboristerie", "Connexion spirituelle", "Empathie"],
+    difficulties: ["Écho empathique"],
+    inventory: [
+      { id: "akane-tambours", name: "Tambours sacrés", kind: "objet", qty: 1, max: 1 },
+      { id: "akane-sacoche", name: "Sacoche d'herboriste", kind: "objet", qty: 1, max: 1 },
+      { id: "akane-serpe", name: "Serpe familiale", kind: "objet", qty: 1, max: 1 },
+    ],
     skills: [
       { id: "akane-tambour-esprits", name: "Tambour des Esprits", cost: "PSY dX" },
       { id: "akane-larmes-vie", name: "Larmes de Vie", cost: "PSY FULL" },
@@ -64,6 +106,17 @@ export const CHARACTERS: Character[] = [
     id: "tilun",
     name: "Tilun'",
     emoji: "✨",
+    hp: 16,
+    psy: 26,
+    attrs: { physique: 60, mental: 70, social: 40 },
+    advantages: ["Discrétion", "Endurance", "Crochetage", "Cuisine de survie", "Initiative (1er)"],
+    difficulties: ["Phobie sociale", "Peur de la bête (Gokan Rage 2)"],
+    inventory: [
+      { id: "tilun-explosifs", name: "Explosifs", kind: "conso", qty: 4, max: 4 },
+      { id: "tilun-cuisine", name: "Cuisine de poche", kind: "objet", qty: 1, max: 1 },
+      { id: "tilun-kit", name: "Kit de crochetage", kind: "objet", qty: 1, max: 1 },
+      { id: "tilun-chaussant", name: "Chaussant de lutin", kind: "objet", qty: 1, max: 1 },
+    ],
     alwaysFirst: true,
     skills: [
       { id: "tilun-teleportation", name: "Téléportation d'objet", cost: "PSY 3" },
@@ -85,6 +138,17 @@ export const CHARACTERS: Character[] = [
     id: "gokan",
     name: "Gokan",
     emoji: "👺",
+    hp: 24,
+    psy: 20,
+    rage: 5,
+    attrs: { physique: 75, mental: 55, social: 40 },
+    advantages: ["Intimidation +5 % (araignée)", "Peau de pierre", "Méditation", "Survie"],
+    difficulties: ["Corruption démoniaque"],
+    inventory: [
+      { id: "gokan-sake", name: "Saké", kind: "objet", qty: 1, max: 1 },
+      { id: "gokan-chapelets", name: "Chapelets de méditation (+2 PSY)", kind: "objet", qty: 1, max: 1 },
+      { id: "gokan-clochettes", name: "Clochettes Kagura Suzu", kind: "objet", qty: 1, max: 1 },
+    ],
     skills: [
       { id: "gokan-pugilat", name: "Pugilat", base: true },
       { id: "gokan-meteor-kick", name: "Météor Kick", note: "15 + 2d10", once: true },
@@ -104,6 +168,16 @@ export const CHARACTERS: Character[] = [
     id: "grim",
     name: "Grim",
     emoji: "✝",
+    hp: 30,
+    psy: 22,
+    attrs: { physique: 80, mental: 50, social: 40 },
+    advantages: ["Intimidation", "Résistance", "Criminalité de rue", "Bagarreur"],
+    difficulties: ["Rédemption forcée"],
+    inventory: [
+      { id: "grim-marteau", name: "Lourd marteau de guerre béni", kind: "objet", qty: 1, max: 1 },
+      { id: "grim-armure", name: "Armure lourde usée", kind: "objet", qty: 1, max: 1 },
+      { id: "grim-kit", name: "Kit de crochetage foutu & pied de biche", kind: "objet", qty: 1, max: 1 },
+    ],
     skills: [
       { id: "grim-protection-juste", name: "Protection du Juste", cost: "PSY 4", note: "1 tour : HIT = DEF" },
       { id: "grim-jugement-divin", name: "Jugement Divin", cost: "PSY 4", note: "d6 + 50 % Stun" },

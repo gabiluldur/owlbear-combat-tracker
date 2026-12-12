@@ -1,9 +1,9 @@
 {
   "name": "Tour par tour",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "manifest_version": 1,
   "author": "MJ",
-  "description": "Fenêtres de tour triées par initiative, gérées par le MJ.",
+  "description": "Combat tour par tour, tracker PV/PSY/Rage, inventaire et fiches.",
   "homepage_url": "https://github.com/gabiluldur/owlbear-combat-tracker",
   "icon": "https://gabiluldur.github.io/owlbear-combat-tracker/icon.svg",
   "action": {
@@ -12,5 +12,6 @@
     "popover": "https://gabiluldur.github.io/owlbear-combat-tracker/index.html",
     "width": 420,
     "height": 720
-  }
+  },
+  "background_url": "https://gabiluldur.github.io/owlbear-combat-tracker/background.html"
 }

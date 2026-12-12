@@ -5,4 +5,14 @@ export default defineConfig({
   base: "./",
   server: { cors: true },
   preview: { cors: true },
+  build: {
+    rollupOptions: {
+      input: {
+        index: "index.html",
+        tracker: "tracker.html",
+        sheet: "sheet.html",
+        background: "background.html",
+      },
+    },
+  },
 });

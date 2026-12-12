@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { CHARACTERS } from "./data";
+import { CHARACTERS, type Item } from "./data";
 
 export type Phase = "allies" | "enemies";
 
@@ -11,17 +11,29 @@ export interface TurnState {
   initiative: Record<string, number | null>;
 }
 
-/** Used "1C" abilities, one entry per character, so each player only writes their own key. */
-export type UsedState = Record<string, string[]>;
+/** Current values of a character's gauges. */
+export interface Resources {
+  hp: number;
+  psy: number;
+  rage: number;
+}
 
+/**
+ * Everything lives in the room's metadata (Owlbear's servers), one key per character for
+ * what players write, so two people never overwrite each other and nothing depends on a browser.
+ */
 export interface Snapshot {
   turn: TurnState;
-  used: UsedState;
+  used: Record<string, string[]>;
+  res: Record<string, Resources>;
+  inv: Record<string, Item[]>;
 }
 
 export interface Patch {
   turn?: TurnState;
-  used?: UsedState;
+  used?: Record<string, string[]>;
+  res?: Record<string, Resources>;
+  inv?: Record<string, Item[]>;
 }
 
 export type Role = "GM" | "PLAYER";
@@ -34,9 +46,9 @@ export interface Store {
   subscribe(cb: (snap: Snapshot) => void): void;
 }
 
-const NS = "com.gabiluldur.tour-par-tour";
+export const NS = "com.gabiluldur.tour-par-tour";
 const TURN_KEY = `${NS}/turn`;
-const usedKey = (charId: string) => `${NS}/used/${charId}`;
+const key = (kind: "used" | "res" | "inv", charId: string) => `${NS}/${kind}/${charId}`;
 
 export const emptyTurn = (): TurnState => ({ round: 0, phase: "allies", activeId: null, initiative: {} });
 
@@ -52,22 +64,40 @@ function parseTurn(raw: unknown): TurnState {
 }
 
 function fromRecord(meta: Record<string, unknown>): Snapshot {
-  const used: UsedState = {};
+  const snap: Snapshot = { turn: parseTurn(meta[TURN_KEY]), used: {}, res: {}, inv: {} };
   for (const c of CHARACTERS) {
-    const v = meta[usedKey(c.id)];
-    used[c.id] = Array.isArray(v) ? (v as string[]) : [];
+    const used = meta[key("used", c.id)];
+    snap.used[c.id] = Array.isArray(used) ? (used as string[]) : [];
+    const res = meta[key("res", c.id)] as Partial<Resources> | undefined;
+    snap.res[c.id] = {
+      hp: typeof res?.hp === "number" ? res.hp : c.hp,
+      psy: typeof res?.psy === "number" ? res.psy : c.psy,
+      rage: typeof res?.rage === "number" ? res.rage : 0,
+    };
+    const inv = meta[key("inv", c.id)];
+    snap.inv[c.id] = Array.isArray(inv) ? (inv as Item[]) : c.inventory.map((i) => ({ ...i }));
   }
-  return { turn: parseTurn(meta[TURN_KEY]), used };
+  return snap;
 }
 
 function toRecord(patch: Patch): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (patch.turn) out[TURN_KEY] = patch.turn;
-  if (patch.used) for (const [id, list] of Object.entries(patch.used)) out[usedKey(id)] = list;
+  for (const kind of ["used", "res", "inv"] as const) {
+    for (const [id, v] of Object.entries(patch[kind] ?? {})) out[key(kind, id)] = v;
+  }
   return out;
 }
 
-/** Real store: room metadata, shared live with every player and kept between sessions. */
+export function merge(snap: Snapshot, patch: Patch): Snapshot {
+  return {
+    turn: patch.turn ?? snap.turn,
+    used: { ...snap.used, ...patch.used },
+    res: { ...snap.res, ...patch.res },
+    inv: { ...snap.inv, ...patch.inv },
+  };
+}
+
 async function obrStore(): Promise<Store> {
   const [role, playerName] = await Promise.all([OBR.player.getRole(), OBR.player.getName()]);
   return {
@@ -110,12 +140,5 @@ function localStore(): Store {
 
 export function createStore(): Promise<Store> {
   if (!OBR.isAvailable) return Promise.resolve(localStore());
-  return new Promise((resolve) =>
-    OBR.onReady(() => {
-      // Room for a full sheet; no need to reinstall the extension for this.
-      OBR.action.setWidth(420).catch(() => {});
-      OBR.action.setHeight(720).catch(() => {});
-      resolve(obrStore());
-    }),
-  );
+  return new Promise((resolve) => OBR.onReady(() => resolve(obrStore())));
 }
