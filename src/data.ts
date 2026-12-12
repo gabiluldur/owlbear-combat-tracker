@@ -78,7 +78,7 @@ export const CHARACTERS: Character[] = [
     emoji: "🐹",
     hp: 14,
     psy: 20,
-    tokens: [{ id: "fiole", name: "Fiole de nectar", icon: "nectar", max: 1 }],
+    tokens: [{ id: "nectar", name: "Fiole de nectar", icon: "nectar", max: 3 }],
     attrs: { physique: 70, mental: 40, social: 60 },
     advantages: ["Discrétion", "Précision", "Débrouillard", "Rapiéçage", "Esquive"],
     difficulties: ["Peur des félins"],
@@ -89,7 +89,7 @@ export const CHARACTERS: Character[] = [
     ],
     skills: [{ id: "crocus-regard-preste", name: "Regard Preste", cost: "PSY 5", note: "+d6" }],
     bonus: [
-      { id: "crocus-fiole-nectar", name: "Fiole de Nectar", cost: "PSY 2", token: "fiole" },
+      { id: "crocus-fiole-nectar", name: "Fiole de Nectar", cost: "PSY 2", token: "nectar" },
       { id: "crocus-sarbacane", name: "Sarbacane de Verre", item: "crocus-sarbacane" },
       { id: "crocus-clairon", name: "Clairon de Victoire" },
     ],

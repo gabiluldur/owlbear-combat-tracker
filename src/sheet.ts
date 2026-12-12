@@ -5,7 +5,7 @@ import { startSession, type Session } from "./session";
 import { el, icon } from "./ui";
 
 const app = document.getElementById("app")!;
-const c = CHARACTERS.find((x) => x.id === new URLSearchParams(location.search).get("c")) ?? CHARACTERS[0];
+let c = CHARACTERS.find((x) => x.id === new URLSearchParams(location.search).get("c")) ?? CHARACTERS[0];
 let s: Session;
 
 const chips = (items: string[], cls = "") =>
@@ -56,6 +56,23 @@ function sbRow(label: string, value: number, max: number, kind: string, text: st
 }
 
 
+const emo = (e: string) => el("span", { className: "sb-emo", textContent: e });
+
+/** Title that doubles as a menu to open another character's sheet. */
+function switcher() {
+  const sel = el(
+    "select",
+    { className: "sheet-select" },
+    ...CHARACTERS.map((o) => el("option", { value: o.id, textContent: o.name, selected: o.id === c.id })),
+  );
+  sel.addEventListener("change", () => {
+    c = CHARACTERS.find((x) => x.id === sel.value) ?? c;
+    render();
+    window.scrollTo(0, 0);
+  });
+  return sel;
+}
+
 function render() {
   const close = el("button", { className: "t-btn", textContent: "✕", title: "Fermer" });
   close.addEventListener("click", closeSheet);
@@ -64,7 +81,7 @@ function render() {
     el(
       "div",
       { className: "sheet-page" },
-      el("div", { className: "sheet-head" }, el("span", { className: "avatar", textContent: c.emoji }), el("h2", { textContent: c.name }), close),
+      el("div", { className: "sheet-head" }, el("span", { className: "avatar", textContent: c.emoji }), switcher(), close),
       el(
         "div",
         { className: "sheet-bars" },
@@ -72,9 +89,9 @@ function render() {
         sbRow("PSY", c.psy, GROUP_MAX.psy, "psy", String(c.psy), icon("psy", "ico xs")),
         c.rage ? sbRow("Rage", c.rage, c.rage, "rage", String(c.rage), icon("rage", "ico xs")) : null,
         el("div", { className: "sb-sep" }),
-        sbRow("Physique", c.attrs.physique, 100, "attr", `${c.attrs.physique}%`),
-        sbRow("Mental", c.attrs.mental, 100, "attr", `${c.attrs.mental}%`),
-        sbRow("Social", c.attrs.social, 100, "attr", `${c.attrs.social}%`),
+        sbRow("Physique", c.attrs.physique, 100, "attr", `${c.attrs.physique}%`, emo("💪")),
+        sbRow("Mental", c.attrs.mental, 100, "attr", `${c.attrs.mental}%`, emo("🧠")),
+        sbRow("Social", c.attrs.social, 100, "attr", `${c.attrs.social}%`, emo("🦚")),
       ),
       el("section", { className: "section" }, el("h3", { textContent: "Avantages" }), chips(c.advantages)),
       el("section", { className: "section" }, el("h3", { textContent: "Difficultés" }), chips(c.difficulties, "bad")),
