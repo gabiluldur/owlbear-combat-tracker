@@ -1,6 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { CHARACTERS, characterForPlayer } from "./data";
-import { LETTER_CHANNEL, openBanner, openGm, openLetter, openTracker, type Letter } from "./popovers";
+import { closeTimer, LETTER_CHANNEL, openBanner, openTimer, TIMER_CHANNEL, type TimerMsg, openGm, openLetter, openTracker, type Letter } from "./popovers";
 import { createStore, type Snapshot } from "./store";
 
 // Runs for everyone in the room: puts the tracker on screen, announces turns and reactions,
@@ -15,6 +15,12 @@ OBR.onReady(async () => {
   OBR.broadcast.onMessage(LETTER_CHANNEL, (ev) => {
     const l = ev.data as Letter;
     if (l?.to?.includes(myId)) openLetter(l.title, l.text);
+  });
+
+  OBR.broadcast.onMessage(TIMER_CHANNEL, (ev) => {
+    const m = ev.data as TimerMsg;
+    if (m?.seconds > 0) openTimer(m.seconds);
+    else closeTimer();
   });
 
   const readyKey = (s: Snapshot) => {

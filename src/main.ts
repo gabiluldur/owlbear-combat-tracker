@@ -199,7 +199,7 @@ function header() {
   return el(
     "header",
     { className: "header" },
-    el("h1", { textContent: S.me ? `${S.me.emoji} ${S.me.name}` : "Tour par tour" }),
+    el("h1", { textContent: S.me ? `${S.me.emoji} ${S.me.name}` : "All In One" }),
     el(
       "span",
       { className: "head-btns" },

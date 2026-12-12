@@ -104,6 +104,16 @@ export function playReact() {
  * Short epic fanfare (synthesized brass + timpani): "ta-ta-taaa" rising to a held major chord.
  * Browsers may keep it silent until the page has been clicked once.
  */
+export function playTurnSound() {
+  try {
+    const a = new Audio(new URL("sounds/turn.mp3", location.href).href);
+    a.volume = 0.8;
+    a.play().catch(() => playFanfare());
+  } catch {
+    playFanfare();
+  }
+}
+
 export function playFanfare() {
   try {
     audio ??= new AudioContext();

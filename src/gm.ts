@@ -1,6 +1,6 @@
 import "./style.css";
 import OBR from "@owlbear-rodeo/sdk";
-import { closeGm, LETTER_CHANNEL, openLetter, type Letter } from "./popovers";
+import { closeGm, closeTimer, LETTER_CHANNEL, openLetter, openTimer, TIMER_CHANNEL, type Letter, type TimerMsg } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Check, Enemy } from "./store";
 import { confirmButton, el } from "./ui";
@@ -9,7 +9,7 @@ document.body.classList.add("gm-page");
 const app = document.getElementById("app")!;
 let s: Session;
 let editingHp: string | null = null;
-let tab: "enemies" | "msg" | "gold" = "enemies";
+let tab: "enemies" | "msg" | "gold" | "timer" = "enemies";
 
 /* ---------- message (old-RPG letter to chosen players) ---------- */
 
@@ -200,6 +200,62 @@ function addEnemyForm() {
   return form;
 }
 
+/* ---------- timer ---------- */
+
+const timer = { min: 1, sec: 0, running: false };
+let timerOff: number | undefined;
+async function broadcastTimer(seconds: number) {
+  const msg: TimerMsg = { seconds };
+  if (OBR.isAvailable) await OBR.broadcast.sendMessage(TIMER_CHANNEL, msg, { destination: "ALL" });
+  else if (seconds > 0) openTimer(seconds);
+  else closeTimer();
+}
+function timerTab() {
+  const num = (key: "min" | "sec", max: number) => {
+    const i = el("input", { className: "t-num", inputMode: "numeric", value: String(timer[key]).padStart(2, "0") });
+    i.dataset.fk = `timer-${key}`;
+    i.addEventListener("change", () => {
+      timer[key] = Math.max(0, Math.min(max, parseInt(i.value, 10) || 0));
+      renderNow();
+    });
+    i.addEventListener("focus", () => i.select());
+    return i;
+  };
+  const presets = [30, 60, 120, 300].map((sec) => {
+    const b = el("button", { className: "chip-btn", textContent: sec < 60 ? `${sec} s` : `${sec / 60} min` });
+    b.addEventListener("click", () => {
+      timer.min = Math.floor(sec / 60);
+      timer.sec = sec % 60;
+      renderNow();
+    });
+    return b;
+  });
+  const total = timer.min * 60 + timer.sec;
+  const go = el("button", {
+    className: `btn primary wide ${timer.running ? "danger" : ""}`,
+    textContent: timer.running ? "■ Arrêter" : "▶ Lancer",
+    disabled: !timer.running && total <= 0,
+  });
+  go.addEventListener("click", () => {
+    clearTimeout(timerOff);
+    timer.running = !timer.running;
+    broadcastTimer(timer.running ? total : 0);
+    if (timer.running)
+      timerOff = window.setTimeout(() => {
+        timer.running = false;
+        if (tab === "timer") renderNow();
+      }, (total + 4) * 1000);
+    renderNow();
+  });
+  return el(
+    "section",
+    { className: "timer-tab" },
+    el("div", { className: "t-set" }, num("min", 99), el("span", { textContent: ":" }), num("sec", 59)),
+    el("div", { className: "chips" }, ...presets),
+    go,
+  );
+}
+
 /* ---------- gold ---------- */
 
 const GOLD_MAX = 20;
@@ -226,7 +282,7 @@ function goldTab() {
 
 /** Room changes do not redraw the message form, so typing is never interrupted. */
 function render() {
-  if (tab === "msg") return;
+  if (tab === "msg" || tab === "timer") return;
   renderNow();
 }
 
@@ -239,7 +295,7 @@ function tabs() {
     });
     return x;
   };
-  return el("div", { className: "tabs" }, b("enemies", "👁 Ennemis"), b("msg", "📜 Message"), b("gold", "🪙 Or"));
+  return el("div", { className: "tabs" }, b("enemies", "👁 Ennemis"), b("msg", "📜 Message"), b("gold", "🪙 Or"), b("timer", "⏱ Chrono"));
 }
 
 function renderNow() {
@@ -256,7 +312,9 @@ function renderNow() {
       "div",
       { className: "gm" },
       el("div", { className: "sheet-head" }, tabs(), close),
-      ...(tab === "gold"
+      ...(tab === "timer"
+        ? [timerTab()]
+        : tab === "gold"
         ? [goldTab()]
         : tab === "msg"
         ? [messageTab()]

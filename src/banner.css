@@ -51,7 +51,10 @@ strong {
   transform: scale(1.6);
   animation: slam 0.45s 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
 }
-.emoji { font-size: 40px; opacity: 0; animation: rise 0.5s 0.7s ease-out forwards; }
+.orn { width: 150px; height: 38px; opacity: 0; animation: grow 0.6s 0.6s ease-out forwards; transform-origin: right center; filter: drop-shadow(0 0 6px rgba(255, 200, 90, 0.5)); }
+.orn.flip { transform: scaleX(-1); transform-origin: center; animation-name: grow-flip; }
+@keyframes grow { from { opacity: 0; transform: scaleX(0.2); } to { opacity: 1; transform: scaleX(1); } }
+@keyframes grow-flip { from { opacity: 0; transform: scaleX(-1) translateX(60px); } to { opacity: 1; transform: scaleX(-1); } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes slam { to { opacity: 1; transform: scale(1); } }
 

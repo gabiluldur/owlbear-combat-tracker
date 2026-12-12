@@ -16,6 +16,7 @@ export default defineConfig({
         letter: "letter.html",
         banner: "banner.html",
         notes: "notes.html",
+        timer: "timer.html",
       },
     },
   },

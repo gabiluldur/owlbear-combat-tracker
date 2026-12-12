@@ -9,12 +9,27 @@ app.innerHTML = `
   <div class="band">
     <div class="shine"></div>
     <div class="content">
-      <span class="emoji"></span>
+      <svg class="orn" viewBox="0 0 160 40" aria-hidden="true">
+        <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#b8862b" stop-opacity="0"/><stop offset=".6" stop-color="#e9c46a"/><stop offset="1" stop-color="#fff1b8"/></linearGradient></defs>
+        <path d="M0 20 H112" stroke="url(#g)" stroke-width="2"/>
+        <path d="M40 20 Q70 6 104 16 M40 20 Q70 34 104 24" fill="none" stroke="#c9963a" stroke-width="1.4" opacity=".8"/>
+        <circle cx="30" cy="20" r="2" fill="#e9c46a"/><circle cx="20" cy="20" r="1.3" fill="#c9963a"/>
+        <path d="M118 20 L134 8 L150 20 L134 32 Z" fill="#2a1d08" stroke="#ffe39a" stroke-width="2"/>
+        <path d="M126 20 L134 14 L142 20 L134 26 Z" fill="#ffd36b"/>
+        <circle cx="156" cy="20" r="2.4" fill="#ffe39a"/>
+      </svg>
       <div class="words"><small>Tour de</small><strong></strong></div>
-      <span class="emoji"></span>
+      <svg class="orn flip" viewBox="0 0 160 40" aria-hidden="true">
+        <defs><linearGradient id="g2" x1="0" x2="1"><stop offset="0" stop-color="#b8862b" stop-opacity="0"/><stop offset=".6" stop-color="#e9c46a"/><stop offset="1" stop-color="#fff1b8"/></linearGradient></defs>
+        <path d="M0 20 H112" stroke="url(#g2)" stroke-width="2"/>
+        <path d="M40 20 Q70 6 104 16 M40 20 Q70 34 104 24" fill="none" stroke="#c9963a" stroke-width="1.4" opacity=".8"/>
+        <circle cx="30" cy="20" r="2" fill="#e9c46a"/><circle cx="20" cy="20" r="1.3" fill="#c9963a"/>
+        <path d="M118 20 L134 8 L150 20 L134 32 Z" fill="#2a1d08" stroke="#ffe39a" stroke-width="2"/>
+        <path d="M126 20 L134 14 L142 20 L134 26 Z" fill="#ffd36b"/>
+        <circle cx="156" cy="20" r="2.4" fill="#ffe39a"/>
+      </svg>
     </div>
   </div>`;
-app.querySelectorAll(".emoji").forEach((e) => (e.textContent = params.get("e") ?? ""));
 app.querySelector("strong")!.textContent = params.get("n") ?? "";
 
 const close = () => (OBR.isAvailable ? OBR.popover.close(BANNER_ID) : undefined);

@@ -5,7 +5,7 @@ import { addItem, NAME_MAX, refillItem, removeItem, useItem } from "./inventory"
 import { getCorner, nextCorner, openGm, openNotes, openSheet, openTracker, TRACKER_ID } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Resources } from "./store";
-import { confirmButton, el, icon, playFanfare, playReact, type IconName } from "./ui";
+import { confirmButton, el, icon, playReact, playTurnSound, type IconName } from "./ui";
 
 document.body.classList.add("tracker-page");
 const app = document.getElementById("app")!;
@@ -292,7 +292,7 @@ function render() {
   // Fanfare for everyone when a player's turn starts.
   const t = s.snap.turn;
   const active = t.round > 0 && t.phase === "allies" ? `${t.round}-${t.activeId}` : null;
-  if (active && lastActive !== active) playFanfare();
+  if (active && lastActive !== active) playTurnSound();
   lastActive = active;
   // Reaction sound for everyone when someone reacts.
   for (const ch of CHARACTERS) {

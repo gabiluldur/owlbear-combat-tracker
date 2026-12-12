@@ -1,0 +1,34 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+#app { height: 100%; display: grid; place-items: center; font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
+.timer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 22px 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(30, 22, 9, 0.96), rgba(14, 11, 6, 0.96));
+  box-shadow: 0 0 0 1px rgba(233, 196, 106, 0.55), 0 6px 22px rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 200, 90, 0.18);
+  animation: drop 0.4s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+@keyframes drop { from { transform: translateY(-30px); opacity: 0; } }
+.t-ico { width: 18px; height: 26px; filter: drop-shadow(0 0 4px rgba(255, 200, 90, 0.5)); }
+strong {
+  min-width: 92px;
+  text-align: center;
+  font-size: 34px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  background: linear-gradient(180deg, #fff6d6, #ffd36b 50%, #c58a1f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.bar { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.bar span { display: block; height: 100%; background: linear-gradient(90deg, #c58a1f, #ffe39a); transition: width 0.25s linear; }
+.warn strong { background: linear-gradient(180deg, #ffd0c8, #ff6b5b 55%, #b3261e); -webkit-background-clip: text; background-clip: text; animation: pulse 1s ease-in-out infinite; }
+.warn .bar span { background: #ff6b5b; }
+.over strong { background: linear-gradient(180deg, #ffd0c8, #ff6b5b 55%, #b3261e); -webkit-background-clip: text; background-clip: text; animation: blink 0.5s steps(2) infinite; }
+@keyframes pulse { 50% { transform: scale(1.08); } }
+@keyframes blink { 50% { opacity: 0.2; } }

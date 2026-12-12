@@ -7,6 +7,12 @@ export const GM_ID = `${NS}/gm`;
 export const LETTER_ID = `${NS}/letter`;
 export const BANNER_ID = `${NS}/banner`;
 export const NOTES_ID = `${NS}/notes`;
+export const TIMER_ID = `${NS}/timer`;
+export const TIMER_CHANNEL = `${NS}/timer`;
+/** seconds > 0 starts a countdown; 0 stops it. */
+export interface TimerMsg {
+  seconds: number;
+}
 export const LETTER_CHANNEL = `${NS}/letter`;
 export const TRACKER_WIDTH = 300;
 
@@ -86,7 +92,7 @@ export async function openGm() {
   await OBR.popover.open({
     id: GM_ID,
     url: page("gm.html"),
-    width: 340,
+    width: 370,
     height: Math.min(560, h - 140),
     anchorReference: "POSITION",
     anchorPosition: { left: w - 12, top: 70 },
@@ -94,6 +100,33 @@ export async function openGm() {
     transformOrigin: { horizontal: "RIGHT", vertical: "TOP" },
     disableClickAway: true,
   });
+}
+
+/** Countdown at the top-middle of the screen. */
+export async function openTimer(seconds: number) {
+  const url = page(`timer.html?d=${seconds}&k=${Date.now()}`);
+  if (!OBR.isAvailable) {
+    window.open(url, "timer");
+    return;
+  }
+  const w = await OBR.viewport.getWidth();
+  await OBR.popover.open({
+    id: TIMER_ID,
+    url,
+    width: 240,
+    height: 90,
+    anchorReference: "POSITION",
+    anchorPosition: { left: w / 2, top: 8 },
+    anchorOrigin: { horizontal: "CENTER", vertical: "TOP" },
+    transformOrigin: { horizontal: "CENTER", vertical: "TOP" },
+    hidePaper: true,
+    disableClickAway: true,
+    marginThreshold: 0,
+  });
+}
+
+export function closeTimer() {
+  if (OBR.isAvailable) OBR.popover.close(TIMER_ID);
 }
 
 /** Shared notes, top-left of the screen. */

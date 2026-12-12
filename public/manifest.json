@@ -1,14 +1,14 @@
 {
-  "name": "Tour par tour",
-  "version": "0.7.1",
+  "name": "All In One",
+  "version": "0.8.0",
   "manifest_version": 1,
   "author": "MJ",
   "description": "Combat tour par tour, tracker PV/PSY/Rage, inventaire et fiches.",
   "homepage_url": "https://github.com/gabiluldur/owlbear-combat-tracker",
-  "icon": "https://gabiluldur.github.io/owlbear-combat-tracker/icon.svg",
+  "icon": "https://gabiluldur.github.io/owlbear-combat-tracker/icon-demon.svg",
   "action": {
-    "title": "Tour par tour",
-    "icon": "https://gabiluldur.github.io/owlbear-combat-tracker/icon.svg",
+    "title": "All In One",
+    "icon": "https://gabiluldur.github.io/owlbear-combat-tracker/icon-demon.svg",
     "popover": "https://gabiluldur.github.io/owlbear-combat-tracker/index.html",
     "width": 420,
     "height": 720
