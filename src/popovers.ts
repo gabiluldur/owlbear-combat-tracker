@@ -3,6 +3,7 @@ import { NS } from "./store";
 
 export const TRACKER_ID = `${NS}/tracker`;
 export const SHEET_ID = `${NS}/sheet`;
+export const GM_ID = `${NS}/gm`;
 export const TRACKER_WIDTH = 300;
 
 const page = (name: string) => new URL(name, location.href).href;
@@ -68,5 +69,30 @@ export async function openSheet(charId: string) {
 
 export function closeSheet() {
   if (OBR.isAvailable) OBR.popover.close(SHEET_ID);
+  else window.close();
+}
+
+/** GM-only window: enemies, their hidden HP and reactions. Top-right of the screen. */
+export async function openGm() {
+  if (!OBR.isAvailable) {
+    window.open(page("gm.html") + location.search, "gm");
+    return;
+  }
+  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  await OBR.popover.open({
+    id: GM_ID,
+    url: page("gm.html"),
+    width: 340,
+    height: Math.min(560, h - 140),
+    anchorReference: "POSITION",
+    anchorPosition: { left: w - 12, top: 70 },
+    anchorOrigin: { horizontal: "RIGHT", vertical: "TOP" },
+    transformOrigin: { horizontal: "RIGHT", vertical: "TOP" },
+    disableClickAway: true,
+  });
+}
+
+export function closeGm() {
+  if (OBR.isAvailable) OBR.popover.close(GM_ID);
   else window.close();
 }

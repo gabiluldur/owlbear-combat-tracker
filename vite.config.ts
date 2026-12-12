@@ -12,6 +12,7 @@ export default defineConfig({
         tracker: "tracker.html",
         sheet: "sheet.html",
         background: "background.html",
+        gm: "gm.html",
       },
     },
   },

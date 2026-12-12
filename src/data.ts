@@ -12,6 +12,10 @@ export interface Ability {
   once?: boolean;
   /** Default skill (always available, no cost). */
   base?: boolean;
+  /** Inventory item spent when the action is confirmed. */
+  item?: string;
+  /** Empties the item instead of spending one unit. */
+  itemAll?: boolean;
 }
 
 export type ItemKind = "objet" | "conso" | "recharge";
@@ -43,7 +47,7 @@ export interface Character {
   skills: Ability[];
   bonus: Ability[];
   reactions: Ability[];
-  damage: { base: string; bonus: string; bonusNote?: string };
+  damage: { base: string; bonus: string; bonusNote?: string; tiers?: [string, string][] };
 }
 
 export const CHARACTERS: Character[] = [
@@ -61,12 +65,11 @@ export const CHARACTERS: Character[] = [
       { id: "crocus-sarbacane", name: "Sarbacane de verre", kind: "conso", qty: 1, max: 1 },
       { id: "crocus-aiguille", name: "Aiguille et fil de qualité", kind: "objet", qty: 1, max: 1 },
       { id: "crocus-clairon", name: "Petit clairon en cuivre", kind: "objet", qty: 1, max: 1 },
-      { id: "crocus-heaume", name: "Heaume dé à coudre de Tarhok", kind: "objet", qty: 1, max: 1 },
     ],
     skills: [{ id: "crocus-regard-preste", name: "Regard Preste", cost: "PSY 5", note: "+d6" }],
     bonus: [
-      { id: "crocus-fiole-nectar", name: "Fiole de Nectar", cost: "PSY 2" },
-      { id: "crocus-sarbacane", name: "Sarbacane de Verre" },
+      { id: "crocus-fiole-nectar", name: "Fiole de Nectar", cost: "PSY 2", item: "crocus-fiole" },
+      { id: "crocus-sarbacane", name: "Sarbacane de Verre", item: "crocus-sarbacane" },
       { id: "crocus-clairon", name: "Clairon de Victoire" },
     ],
     reactions: [
@@ -99,7 +102,13 @@ export const CHARACTERS: Character[] = [
     damage: {
       base: "2",
       bonus: "d8 PSY",
-      bonusNote: "+2 PSY par palier · 1-2 : 1d4 · 3-4 : 1d8 · 5-6 : 1d12 · 7-8 : 1d20",
+      bonusNote: "2 PSY = +1 palier",
+      tiers: [
+        ["1-2", "1d4"],
+        ["3-4", "1d8"],
+        ["5-6", "1d12"],
+        ["7-8", "1d20"],
+      ],
     },
   },
   {
@@ -112,6 +121,7 @@ export const CHARACTERS: Character[] = [
     advantages: ["Discrétion", "Endurance", "Crochetage", "Cuisine de survie", "Initiative (1er)"],
     difficulties: ["Phobie sociale", "Peur de la bête (Gokan Rage 2)"],
     inventory: [
+      { id: "tilun-flute", name: "Flûte", kind: "recharge", qty: 3, max: 3 },
       { id: "tilun-explosifs", name: "Explosifs", kind: "conso", qty: 4, max: 4 },
       { id: "tilun-cuisine", name: "Cuisine de poche", kind: "objet", qty: 1, max: 1 },
       { id: "tilun-kit", name: "Kit de crochetage", kind: "objet", qty: 1, max: 1 },
@@ -122,12 +132,10 @@ export const CHARACTERS: Character[] = [
       { id: "tilun-teleportation", name: "Téléportation d'objet", cost: "PSY 3" },
       { id: "tilun-hallucination", name: "Hallucination Gnadéneïkoul", cost: "PSY 6" },
       { id: "tilun-animation", name: "Animation d'objet (petits)", cost: "PSY 4" },
+      { id: "tilun-triolet", name: "Triolet Arcanique", note: "4d4 dégâts magiques", cost: "Flûte : tout", item: "tilun-flute", itemAll: true },
+      { id: "tilun-arpiege", name: "Arpiège Détonant", note: "Piège · 2d10 magiques (dégâts alliés) · 3 m", cost: "Flûte : 1", item: "tilun-flute" },
     ],
-    bonus: [
-      { id: "tilun-flute", name: "Flûte", note: "1 compétence · Triolet = 3d6" },
-      { id: "tilun-explosifs", name: "Explosifs" },
-      { id: "tilun-analyser", name: "Analyser" },
-    ],
+    bonus: [{ id: "tilun-analyser", name: "Analyser" }],
     reactions: [
       { id: "tilun-controle-lames", name: "Contrôle des lames", note: "Perturbe un coup armé + 1 niv. de combat allié" },
       { id: "tilun-permutation", name: "Permutation objet – personne", once: true },
@@ -167,7 +175,7 @@ export const CHARACTERS: Character[] = [
   {
     id: "grim",
     name: "Grim",
-    emoji: "✝",
+    emoji: "🛡️",
     hp: 30,
     psy: 22,
     attrs: { physique: 80, mental: 50, social: 40 },

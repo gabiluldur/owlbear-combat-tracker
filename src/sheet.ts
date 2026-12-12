@@ -11,10 +11,10 @@ let s: Session;
 const chips = (items: string[], cls = "") =>
   el("div", { className: "chips" }, ...items.map((t) => el("span", { className: `chip-txt ${cls}`, textContent: t })));
 
-function abilities(title: string, items: Ability[]) {
+function abilities(title: string, cls: string, items: Ability[]) {
   return el(
     "section",
-    { className: "section" },
+    { className: `section ${cls}` },
     el("h3", { textContent: title }),
     el(
       "div",
@@ -71,10 +71,10 @@ function render() {
       ),
       el("section", { className: "section" }, el("h3", { textContent: "Avantages" }), chips(c.advantages)),
       el("section", { className: "section" }, el("h3", { textContent: "Difficultés" }), chips(c.difficulties, "bad")),
-      el("section", { className: "section" }, el("h3", { textContent: "Équipement" }), chips(inv.map((i) => (i.kind === "objet" ? i.name : `${i.name} (${i.qty})`)))),
-      abilities("Compétences", c.skills),
-      abilities("Actions bonus", c.bonus),
-      abilities("Réactions", c.reactions),
+      el("section", { className: "section" }, el("h3", { textContent: "Équipement" }), chips(inv.filter((i) => i.kind !== "conso").map((i) => i.name))),
+      abilities("Compétences", "sec-skill", c.skills),
+      abilities("Actions bonus", "sec-bonus", c.bonus),
+      abilities("Réactions", "sec-react", c.reactions),
       el(
         "section",
         { className: "section" },
@@ -82,15 +82,21 @@ function render() {
         el(
           "div",
           { className: "damage" },
-          el("div", { className: "dmg" }, el("span", { className: "dmg-label", textContent: "Base ⚔️" }), el("strong", { textContent: c.damage.base })),
+          el("div", { className: "dmg base" }, el("span", { className: "dmg-label", textContent: "Base ⚔️" }), el("strong", { textContent: c.damage.base })),
           el(
             "div",
-            { className: "dmg" },
+            { className: "dmg bonus" },
             el("span", { className: "dmg-label", textContent: "Bonus 🎲" }),
             el("strong", { textContent: c.damage.bonus }),
             c.damage.bonusNote && el("span", { className: "dmg-note", textContent: c.damage.bonusNote }),
           ),
         ),
+        c.damage.tiers &&
+          el(
+            "div",
+            { className: "tiers" },
+            ...c.damage.tiers.map(([r, d]) => el("span", { className: "tier" }, el("small", { textContent: r }), el("strong", { textContent: d }))),
+          ),
       ),
     ),
   );

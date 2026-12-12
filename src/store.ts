@@ -18,6 +18,34 @@ export interface Resources {
   rage: number;
 }
 
+/** A player's end of turn: the skill and optional bonus action they confirmed. */
+export interface Ready {
+  round: number;
+  skill: string;
+  /** Ability id, or "item:<itemId>" for something taken from the inventory. */
+  bonus: string | null;
+}
+
+export interface Check {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface Enemy {
+  id: string;
+  name: string;
+  hp: number;
+  hpMax: number;
+  skills: Check[];
+  reactions: Check[];
+}
+
+/** GM-only data, never shown in players' windows. */
+export interface GmState {
+  enemies: Enemy[];
+}
+
 /**
  * Everything lives in the room's metadata (Owlbear's servers), one key per character for
  * what players write, so two people never overwrite each other and nothing depends on a browser.
@@ -27,6 +55,9 @@ export interface Snapshot {
   used: Record<string, string[]>;
   res: Record<string, Resources>;
   inv: Record<string, Item[]>;
+  init: Record<string, number | null>;
+  ready: Record<string, Ready | null>;
+  gm: GmState;
 }
 
 export interface Patch {
@@ -34,6 +65,9 @@ export interface Patch {
   used?: Record<string, string[]>;
   res?: Record<string, Resources>;
   inv?: Record<string, Item[]>;
+  init?: Record<string, number | null>;
+  ready?: Record<string, Ready | null>;
+  gm?: GmState;
 }
 
 export type Role = "GM" | "PLAYER";
@@ -48,7 +82,10 @@ export interface Store {
 
 export const NS = "com.gabiluldur.tour-par-tour";
 const TURN_KEY = `${NS}/turn`;
-const key = (kind: "used" | "res" | "inv", charId: string) => `${NS}/${kind}/${charId}`;
+const GM_KEY = `${NS}/gm`;
+type Kind = "used" | "res" | "inv" | "init" | "ready";
+// "inv2": inventories restart from the updated sheet defaults.
+const key = (kind: Kind, charId: string) => `${NS}/${kind === "inv" ? "inv2" : kind}/${charId}`;
 
 export const emptyTurn = (): TurnState => ({ round: 0, phase: "allies", activeId: null, initiative: {} });
 
@@ -64,7 +101,16 @@ function parseTurn(raw: unknown): TurnState {
 }
 
 function fromRecord(meta: Record<string, unknown>): Snapshot {
-  const snap: Snapshot = { turn: parseTurn(meta[TURN_KEY]), used: {}, res: {}, inv: {} };
+  const gm = meta[GM_KEY] as Partial<GmState> | undefined;
+  const snap: Snapshot = {
+    turn: parseTurn(meta[TURN_KEY]),
+    used: {},
+    res: {},
+    inv: {},
+    init: {},
+    ready: {},
+    gm: { enemies: Array.isArray(gm?.enemies) ? gm.enemies : [] },
+  };
   for (const c of CHARACTERS) {
     const used = meta[key("used", c.id)];
     snap.used[c.id] = Array.isArray(used) ? (used as string[]) : [];
@@ -76,6 +122,10 @@ function fromRecord(meta: Record<string, unknown>): Snapshot {
     };
     const inv = meta[key("inv", c.id)];
     snap.inv[c.id] = Array.isArray(inv) ? (inv as Item[]) : c.inventory.map((i) => ({ ...i }));
+    const init = meta[key("init", c.id)];
+    snap.init[c.id] = typeof init === "number" ? init : null;
+    const ready = meta[key("ready", c.id)] as Ready | null | undefined;
+    snap.ready[c.id] = ready && typeof ready.round === "number" ? ready : null;
   }
   return snap;
 }
@@ -83,7 +133,8 @@ function fromRecord(meta: Record<string, unknown>): Snapshot {
 function toRecord(patch: Patch): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (patch.turn) out[TURN_KEY] = patch.turn;
-  for (const kind of ["used", "res", "inv"] as const) {
+  if (patch.gm) out[GM_KEY] = patch.gm;
+  for (const kind of ["used", "res", "inv", "init", "ready"] as const) {
     for (const [id, v] of Object.entries(patch[kind] ?? {})) out[key(kind, id)] = v;
   }
   return out;
@@ -95,6 +146,9 @@ export function merge(snap: Snapshot, patch: Patch): Snapshot {
     used: { ...snap.used, ...patch.used },
     res: { ...snap.res, ...patch.res },
     inv: { ...snap.inv, ...patch.inv },
+    init: { ...snap.init, ...patch.init },
+    ready: { ...snap.ready, ...patch.ready },
+    gm: patch.gm ?? snap.gm,
   };
 }
 

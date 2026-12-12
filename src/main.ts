@@ -1,21 +1,25 @@
 import "./style.css";
-import { CHARACTERS, type Ability, type Character } from "./data";
-import { usable, useItem } from "./inventory";
-import { openSheet, openTracker } from "./popovers";
+import { CHARACTERS, type Ability, type Character, type Item } from "./data";
+import { linkedItem, spent, usable } from "./inventory";
+import { openGm, openSheet, openTracker } from "./popovers";
 import { startSession, type Session } from "./session";
-import { confirmButton, el, icon } from "./ui";
+import type { Patch } from "./store";
+import { el, icon, rollD20 } from "./ui";
 
 const app = document.getElementById("app")!;
 let S: Session;
 let confirmEnd = false;
-let invOpen: string | null = null; // character whose inventory overlay is open
+let invOpen = false;
+/** What the active player is picking for their turn (local until confirmed). */
+let pick: { key: string; skill: string | null; bonus: string | null } = { key: "", skill: null, bonus: null };
 
 const isGM = () => S.isGM;
 const byId = (id: string | null) => CHARACTERS.find((c) => c.id === id);
+const turnKey = () => `${S.snap.turn.round}-${S.snap.turn.activeId}`;
 
-/** Ally order: "always first" characters, then lowest initiative first; ties keep sheet order. */
+/** Ally order: "always first" characters, then lowest initiative first; no roll goes last; ties keep sheet order. */
 function order(): Character[] {
-  const init = S.snap.turn.initiative;
+  const init = S.snap.init;
   const val = (c: Character) => (c.alwaysFirst ? -Infinity : init[c.id] ?? Infinity);
   return CHARACTERS.map((c, i) => ({ c, i }))
     .sort((a, b) => val(a.c) - val(b.c) || a.i - b.i)
@@ -33,13 +37,29 @@ function initial(c: Character) {
   return c.name;
 }
 
+/** The active character's confirmed end of turn, if any. */
+function readyOf(c: Character) {
+  const t = S.snap.turn;
+  const r = S.snap.ready[c.id];
+  return r && t.round > 0 && t.phase === "allies" && t.activeId === c.id && r.round === t.round ? r : null;
+}
+
+/** It is this player's turn and they have not confirmed yet. */
+function picking(c: Character) {
+  const t = S.snap.turn;
+  return !isGM() && S.me?.id === c.id && t.round > 0 && t.phase === "allies" && t.activeId === c.id && !readyOf(c);
+}
+
+const items = (c: Character) => S.snap.inv[c.id] ?? [];
+const linkedIds = (c: Character) => new Set([...c.skills, ...c.bonus].map((a) => a.item).filter(Boolean));
+/** Usable items not already behind an action of their own (Fiole, Flûte...). */
+const freeItems = (c: Character) => items(c).filter((i) => usable(i) && !linkedIds(c).has(i.id));
+
 /* ---------- actions ---------- */
 
 function setInitiative(id: string, raw: string) {
   const n = parseInt(raw, 10);
-  const initiative = { ...S.snap.turn.initiative, [id]: Number.isFinite(n) ? n : null };
-  // No redraw: keeps the cursor in place while the GM tabs through the fields.
-  S.commit({ turn: { ...S.snap.turn, initiative } }, false);
+  S.commit({ init: { [id]: Number.isFinite(n) ? n : null } }, false);
 }
 
 function next() {
@@ -67,11 +87,22 @@ function endCombat() {
     return;
   }
   confirmEnd = false;
-  const used = Object.fromEntries(CHARACTERS.map((c) => [c.id, [] as string[]]));
-  S.commit({ turn: { ...S.snap.turn, round: 0, phase: "allies", activeId: null }, used });
+  const all = <T,>(v: T) => Object.fromEntries(CHARACTERS.map((c) => [c.id, v]));
+  const enemies = S.snap.gm.enemies.map((e) => ({
+    ...e,
+    skills: e.skills.map((k) => ({ ...k, done: false })),
+    reactions: e.reactions.map((k) => ({ ...k, done: false })),
+  }));
+  S.commit({
+    turn: { ...S.snap.turn, round: 0, phase: "allies", activeId: null },
+    used: all<string[]>([]),
+    init: all<number | null>(null),
+    ready: all(null),
+    gm: { enemies },
+  });
 }
 
-/** The character's player can tick an unused 1C; the GM can tick and untick anything. */
+/** Outside their own turn: a player ticks their unused 1C reaction; the GM ticks and unticks anything. */
 function canToggle(c: Character, used: boolean) {
   if (isGM()) return true;
   return !used && S.me?.id === c.id;
@@ -84,7 +115,35 @@ function toggleOnce(c: Character, a: Ability) {
   S.commit({ used: { [c.id]: used ? list.filter((x) => x !== a.id) : [...list, a.id] } });
 }
 
+function togglePick(kind: "skill" | "bonus", id: string) {
+  pick[kind] = pick[kind] === id ? null : id;
+  render();
+}
+
+/** Ends the player's turn: spends 1C and items, then tells the GM they are ready. */
+function confirmTurn(c: Character) {
+  if (!pick.skill) return;
+  const chosen = [...c.skills, ...c.bonus].filter((a) => a.id === pick.skill || a.id === pick.bonus);
+  const used = S.snap.used[c.id] ?? [];
+  const newUsed = [...used, ...chosen.filter((a) => a.once && !used.includes(a.id)).map((a) => a.id)];
+  let inv = items(c);
+  for (const a of chosen) if (a.item) inv = spent(inv, a.item, a.itemAll);
+  if (pick.bonus?.startsWith("item:")) inv = spent(inv, pick.bonus.slice(5));
+  const patch: Patch = {
+    used: { [c.id]: newUsed },
+    inv: { [c.id]: inv },
+    ready: { [c.id]: { round: S.snap.turn.round, skill: pick.skill, bonus: pick.bonus } },
+  };
+  S.commit(patch);
+}
+
 /* ---------- pieces ---------- */
+
+function headBtn(content: Node | string, title: string, fn: () => void) {
+  const b = el("button", { className: "t-btn", title }, content);
+  b.addEventListener("click", fn);
+  return b;
+}
 
 function header() {
   const t = S.snap.turn;
@@ -93,70 +152,13 @@ function header() {
     "header",
     { className: "header" },
     el("h1", { textContent: S.me ? `${S.me.emoji} ${S.me.name}` : "Tour par tour" }),
-    trackerButton(),
-    el("span", { className: `round ${t.round ? (t.phase === "enemies" ? "enemy" : "on") : ""}`, textContent: label }),
-  );
-}
-
-function trackerButton() {
-  const b = el("button", { className: "t-btn ico-btn", title: "Tracker" }, icon("heart", "ico sm"));
-  b.addEventListener("click", () => openTracker());
-  return b;
-}
-
-/** A character name that opens their sheet. */
-function nameLink(c: Character, tag: "h2" | "h3", text = c.name) {
-  const n = el(tag, { className: "name-link", textContent: text, title: "Fiche" });
-  n.addEventListener("click", () => openSheet(c.id));
-  return n;
-}
-
-function inventoryRow(c: Character) {
-  const count = (S.snap.inv[c.id] ?? []).filter(usable).length;
-  const b = el(
-    "button",
-    { className: "inv-btn", title: "Inventaire" },
-    icon("bag", "ico sm"),
-    "Inventaire",
-    el("span", { className: "inv-count", textContent: String(count) }),
-  );
-  b.addEventListener("click", () => {
-    invOpen = c.id;
-    render();
-  });
-  return b;
-}
-
-function inventoryOverlay(c: Character) {
-  const close = el("button", { className: "t-btn", textContent: "✕", title: "Fermer" });
-  close.addEventListener("click", () => {
-    invOpen = null;
-    render();
-  });
-  const items = (S.snap.inv[c.id] ?? []).filter(usable);
-  return el(
-    "div",
-    { className: "overlay" },
     el(
-      "div",
-      { className: "overlay-card" },
-      el("div", { className: "sheet-head" }, icon("bag", "ico"), el("h2", { textContent: "Inventaire" }), close),
-      items.length
-        ? el(
-            "div",
-            { className: "abilities" },
-            ...items.map((i) =>
-              el(
-                "div",
-                { className: "ability" },
-                el("span", { className: "ability-main" }, el("span", { className: "ability-name", textContent: i.name })),
-                el("span", { className: "pill base", textContent: `×${i.qty}` }),
-                S.canEdit(c.id) && confirmButton(`use-${i.id}`, "Utiliser", () => useItem(S, c.id, i.id), render, "mini primary"),
-              ),
-            ),
-          )
-        : el("p", { className: "empty", textContent: "Rien d'utilisable" }),
+      "span",
+      { className: "head-btns" },
+      headBtn(icon("heart", "ico sm"), "Tracker", () => openTracker()),
+      isGM() && headBtn("👁", "MJ", () => openGm()),
     ),
+    el("span", { className: `round ${t.round ? (t.phase === "enemies" ? "enemy" : "on") : ""}`, textContent: label }),
   );
 }
 
@@ -164,30 +166,45 @@ function orderBar() {
   const t = S.snap.turn;
   const list = order();
   const activeIdx = list.findIndex((c) => c.id === t.activeId);
-  const chips = list.map((c, i) => {
-    const state =
-      t.phase === "enemies" || (activeIdx !== -1 && i < activeIdx) ? "done" : i === activeIdx ? "now" : "next";
-    return el("span", {
-      className: `chip ${state} ${S.me?.id === c.id ? "mine" : ""}`,
-      textContent: initial(c),
-      title: c.name,
-    });
+  const nodes: Node[] = [];
+  list.forEach((c, i) => {
+    let state = "next";
+    if (t.round === 0) state = c.alwaysFirst || S.snap.init[c.id] != null ? "next" : "wait";
+    else if (t.phase === "enemies" || (activeIdx !== -1 && i < activeIdx)) state = "done";
+    else if (i === activeIdx) state = readyOf(c) ? "now ready" : "now";
+    if (i > 0) nodes.push(el("span", { className: "arrow", textContent: "›" }));
+    nodes.push(el("span", { className: `chip ${state} ${S.me?.id === c.id ? "mine" : ""}`, textContent: initial(c), title: c.name }));
   });
-  const enemy = el("span", {
-    className: `chip enemy ${t.phase === "enemies" ? "now" : "next"}`,
-    textContent: "E",
-    title: "Phase ennemie",
-  });
-  return el("nav", { className: "order" }, ...chips, el("span", { className: "sep" }), enemy);
+  nodes.push(el("span", { className: "arrow", textContent: "›" }));
+  nodes.push(
+    el("span", { className: `chip enemy ${t.phase === "enemies" && t.round ? "now" : "next"}`, textContent: "E", title: "Phase ennemie" }),
+  );
+  return el("nav", { className: "order" }, ...nodes);
 }
 
-function abilityRow(c: Character, a: Ability) {
+function itemBadge(i: Item | undefined) {
+  return el("span", { className: `pill item ${i && i.qty > 0 ? "" : "empty"}` }, icon("potion", "ico xxs"), i ? `${i.qty}/${i.max}` : "0");
+}
+
+function abilityRow(c: Character, a: Ability, kind: "skill" | "bonus" | "react") {
   const used = !!a.once && (S.snap.used[c.id] ?? []).includes(a.id);
-  const clickable = !!a.once && canToggle(c, used);
+  const item = linkedItem(S, c.id, a);
+  const empty = !!a.item && !(item && item.qty > 0);
+  const ready = readyOf(c);
+  const choosing = kind !== "react" && picking(c);
+  const picked = choosing ? pick[kind as "skill" | "bonus"] === a.id : !!ready && (ready.skill === a.id || ready.bonus === a.id);
+
+  let onClick: (() => void) | null = null;
+  if (choosing && !used && !empty) onClick = () => togglePick(kind as "skill" | "bonus", a.id);
+  else if (!choosing && a.once && canToggle(c, used) && (kind === "react" || isGM())) onClick = () => toggleOnce(c, a);
+
+  const showCheck = choosing || !!a.once;
   const row = el(
-    clickable ? "button" : "div",
-    { className: `ability ${a.once ? "once" : ""} ${used ? "used" : ""} ${clickable ? "clickable" : ""}` },
-    a.once && el("span", { className: "check", textContent: used ? "✓" : "" }),
+    onClick ? "button" : "div",
+    {
+      className: `ability ${a.once ? "once" : ""} ${used ? "used" : ""} ${empty ? "no-item" : ""} ${onClick ? "clickable" : ""} ${picked ? "picked" : ""} ${choosing ? "radio" : ""}`,
+    },
+    showCheck && el("span", { className: "check", textContent: choosing ? (picked ? "●" : "") : used ? "✓" : "" }),
     el(
       "span",
       { className: "ability-main" },
@@ -199,27 +216,117 @@ function abilityRow(c: Character, a: Ability) {
       { className: "ability-tags" },
       a.base && el("span", { className: "pill base", textContent: "Défaut" }),
       a.cost && el("span", { className: "pill cost", textContent: a.cost }),
+      a.item && itemBadge(item),
       a.once && el("span", { className: "pill once", textContent: used ? "Utilisé" : "1C" }),
     ),
   );
-  if (clickable) {
-    row.title = used ? "Annuler (MJ)" : "Utiliser (1 fois par combat)";
-    row.addEventListener("click", () => toggleOnce(c, a));
-  }
+  if (onClick) row.addEventListener("click", onClick);
   return row;
 }
 
-function section(title: string, c: Character, items: Ability[]) {
+function inventoryRow(c: Character) {
+  const choosing = picking(c);
+  const ready = readyOf(c);
+  const chosenId = choosing ? pick.bonus : ready?.bonus;
+  const chosen = chosenId?.startsWith("item:") ? items(c).find((i) => `item:${i.id}` === chosenId) : undefined;
+  const pickedName = chosen?.name ?? (chosenId?.startsWith("item:") ? "Objet" : null);
+  const b = el(
+    "button",
+    { className: `ability clickable inv-row ${pickedName ? "picked" : ""} ${choosing ? "radio" : ""}` },
+    choosing && el("span", { className: "check", textContent: pickedName ? "●" : "" }),
+    icon("bag", "ico sm"),
+    el(
+      "span",
+      { className: "ability-main" },
+      el("span", { className: "ability-name", textContent: "Inventaire" }),
+      pickedName && el("span", { className: "ability-note", textContent: pickedName }),
+    ),
+    el("span", { className: "ability-tags" }, el("span", { className: "pill base", textContent: String(freeItems(c).length) })),
+  );
+  b.addEventListener("click", () => {
+    invOpen = true;
+    render();
+  });
+  return b;
+}
+
+function inventoryOverlay(c: Character) {
+  const close = el("button", { className: "t-btn", textContent: "✕", title: "Fermer" });
+  close.addEventListener("click", () => {
+    invOpen = false;
+    render();
+  });
+  const choosing = picking(c);
+  const list = freeItems(c);
+  return el(
+    "div",
+    { className: "overlay" },
+    el(
+      "div",
+      { className: "overlay-card" },
+      el("div", { className: "sheet-head" }, icon("bag", "ico"), el("h2", { textContent: "Inventaire" }), close),
+      list.length
+        ? el(
+            "div",
+            { className: "abilities sec-bonus" },
+            ...list.map((i) => {
+              const picked = pick.bonus === `item:${i.id}`;
+              const row = el(
+                choosing ? "button" : "div",
+                { className: `ability ${choosing ? "clickable radio" : ""} ${picked ? "picked" : ""}` },
+                choosing && el("span", { className: "check", textContent: picked ? "●" : "" }),
+                el("span", { className: "ability-main" }, el("span", { className: "ability-name", textContent: i.name })),
+                el("span", { className: "pill base", textContent: `×${i.qty}` }),
+              );
+              if (choosing)
+                row.addEventListener("click", () => {
+                  pick.bonus = picked ? null : `item:${i.id}`;
+                  invOpen = false;
+                  render();
+                });
+              return row;
+            }),
+          )
+        : el("p", { className: "empty", textContent: "—" }),
+    ),
+  );
+}
+
+function section(title: string, cls: string, ...rows: Node[]) {
+  return el("section", { className: `section ${cls}` }, el("h3", { textContent: title }), el("div", { className: "abilities" }, ...rows));
+}
+
+function damage(c: Character) {
+  const d = c.damage;
   return el(
     "section",
     { className: "section" },
-    el("h3", { textContent: title }),
-    el("div", { className: "abilities" }, ...items.map((a) => abilityRow(c, a))),
+    el("h3", { textContent: "Dégâts" }),
+    el(
+      "div",
+      { className: "damage" },
+      el("div", { className: "dmg base" }, el("span", { className: "dmg-label", textContent: "Base ⚔️" }), el("strong", { textContent: d.base })),
+      el(
+        "div",
+        { className: "dmg bonus" },
+        el("span", { className: "dmg-label", textContent: "Bonus 🎲" }),
+        el("strong", { textContent: d.bonus }),
+        d.bonusNote && el("span", { className: "dmg-note", textContent: d.bonusNote }),
+      ),
+    ),
+    d.tiers &&
+      el(
+        "div",
+        { className: "tiers" },
+        ...d.tiers.map(([r, dice]) => el("span", { className: "tier" }, el("small", { textContent: r }), el("strong", { textContent: dice }))),
+      ),
   );
 }
 
 function sheet(c: Character) {
   const mine = S.me?.id === c.id;
+  const nameLink = el("h2", { className: "name-link", textContent: c.name, title: "Fiche" });
+  nameLink.addEventListener("click", () => openSheet(c.id));
   return el(
     "article",
     { className: `sheet ${mine ? "mine" : ""}` },
@@ -227,97 +334,64 @@ function sheet(c: Character) {
       "div",
       { className: "sheet-head" },
       el("span", { className: "avatar", textContent: c.emoji }),
-      nameLink(c, "h2"),
-      mine && el("span", { className: "tag you", textContent: "C'est ton tour !" }),
+      nameLink,
+      mine && !readyOf(c) && el("span", { className: "tag you", textContent: "C'est ton tour !" }),
+      readyOf(c) && el("span", { className: "tag ok", textContent: "Prêt ✓" }),
     ),
-    section("Compétences", c, c.skills),
-    el(
-      "section",
-      { className: "section" },
-      el("div", { className: "section-head" }, el("h3", { textContent: "Actions bonus" }), inventoryRow(c)),
-      el("div", { className: "abilities" }, ...c.bonus.map((a) => abilityRow(c, a))),
-    ),
-    el(
-      "section",
-      { className: "section" },
-      el("h3", { textContent: "Dégâts" }),
-      el(
-        "div",
-        { className: "damage" },
-        el("div", { className: "dmg" }, el("span", { className: "dmg-label", textContent: "Base ⚔️" }), el("strong", { textContent: c.damage.base })),
-        el(
-          "div",
-          { className: "dmg" },
-          el("span", { className: "dmg-label", textContent: "Bonus 🎲" }),
-          el("strong", { textContent: c.damage.bonus }),
-          c.damage.bonusNote && el("span", { className: "dmg-note", textContent: c.damage.bonusNote }),
-        ),
-      ),
-    ),
+    section("Compétences", "sec-skill", ...c.skills.map((a) => abilityRow(c, a, "skill"))),
+    section("Actions bonus", "sec-bonus", ...c.bonus.map((a) => abilityRow(c, a, "bonus")), inventoryRow(c)),
+    damage(c),
   );
 }
 
 function reactions() {
   return el(
     "article",
-    { className: "reactions" },
-    el(
-      "div",
-      { className: "react-title" },
-      el("h2", { textContent: "🪃 Réactions" }),
-    ),
-    ...CHARACTERS.map((c) =>
-      el(
+    { className: "reactions sec-react" },
+    el("div", { className: "react-title" }, el("h2", { textContent: "🪃 Réactions" })),
+    ...CHARACTERS.map((c) => {
+      const name = el("h3", { className: "name-link", textContent: `${c.emoji} ${c.name}`, title: "Fiche" });
+      name.addEventListener("click", () => openSheet(c.id));
+      return el(
         "div",
         { className: `react-block ${S.me?.id === c.id ? "mine" : ""}` },
-        nameLink(c, "h3", `${c.emoji} ${c.name}`),
-        el("div", { className: "abilities" }, ...c.reactions.map((a) => abilityRow(c, a))),
-      ),
-    ),
+        name,
+        el("div", { className: "abilities" }, ...c.reactions.map((a) => abilityRow(c, a, "react"))),
+      );
+    }),
   );
 }
 
 function setup() {
-  const list = CHARACTERS; // fixed order while typing; the real order shows once combat starts
-  if (!isGM()) {
+  const rows = CHARACTERS.map((c) => {
+    const v = S.snap.init[c.id];
+    let field: Node;
+    if (c.alwaysFirst) field = el("span", { className: "pill first", textContent: "Toujours 1er" });
+    else if (isGM()) {
+      const input = el("input", {
+        className: "init-input",
+        inputMode: "numeric",
+        placeholder: "—",
+        value: v == null ? "" : String(v),
+        title: "Initiative",
+      });
+      input.dataset.fk = `init-${c.id}`;
+      input.addEventListener("input", () => setInitiative(c.id, input.value));
+      field = input;
+    } else if (S.me?.id === c.id && v == null) {
+      const roll = el("button", { className: "btn primary roll", textContent: "🎲 Initiative" });
+      roll.addEventListener("click", () => S.commit({ init: { [c.id]: rollD20() } }));
+      field = roll;
+    } else field = el("span", { className: `init-val ${v == null ? "none" : ""}`, textContent: v == null ? "—" : `🎲 ${v}` });
     return el(
-      "div",
-      { className: "empty" },
-      el("p", { textContent: "En attente du combat" }),
+      "li",
+      { className: `init-row ${S.me?.id === c.id ? "mine" : ""}` },
+      el("span", { className: "avatar sm", textContent: c.emoji }),
+      el("span", { className: "init-name", textContent: c.name }),
+      field,
     );
-  }
-  return el(
-    "section",
-    { className: "setup" },
-    el("h3", { textContent: "Initiative" }),
-    el(
-      "ol",
-      { className: "init-list" },
-      ...list.map((c) => {
-        const field = c.alwaysFirst
-          ? el("span", { className: "pill first", textContent: "Toujours 1er" })
-          : (() => {
-              const v = S.snap.turn.initiative[c.id];
-              const input = el("input", {
-                className: "init-input",
-                inputMode: "numeric",
-                placeholder: "—",
-                value: v == null ? "" : String(v),
-                title: "Initiative",
-              });
-              input.addEventListener("change", () => setInitiative(c.id, input.value));
-              return input;
-            })();
-        return el(
-          "li",
-          { className: "init-row" },
-          el("span", { className: "avatar sm", textContent: c.emoji }),
-          el("span", { className: "init-name", textContent: c.name }),
-          field,
-        );
-      }),
-    ),
-  );
+  });
+  return el("section", { className: "setup" }, el("h3", { textContent: "Initiative" }), el("ol", { className: "init-list" }, ...rows));
 }
 
 function footer() {
@@ -329,35 +403,58 @@ function footer() {
     else if (list.findIndex((c) => c.id === t.activeId) >= list.length - 1) label = "Phase ennemie ▶";
     else label = "Suivant ▶";
   }
-  const nextBtn = el("button", { className: "btn primary", textContent: label });
+  const active = byId(t.activeId);
+  const ready = active && readyOf(active);
+  const nextBtn = el("button", { className: `btn primary ${ready ? "ok" : ""}`, textContent: ready ? `✓ ${active.name} · ${label}` : label });
   nextBtn.addEventListener("click", next);
   const end = el("button", {
     className: `btn ghost ${confirmEnd ? "danger" : ""}`,
     disabled: t.round === 0,
     textContent: confirmEnd ? "Confirmer ?" : "Fin du combat",
-    title: "Remet les 1C à zéro",
   });
   end.addEventListener("click", endCombat);
   return el("footer", { className: "footer" }, el("div", { className: "row" }, end, nextBtn));
+}
+
+/** The active player's own footer: confirms their turn. */
+function playerFooter(c: Character) {
+  if (readyOf(c)) return el("footer", { className: "footer" }, el("div", { className: "ready-banner", textContent: "✓ Prêt" }));
+  const b = el("button", { className: "btn primary", textContent: "Confirmer", disabled: !pick.skill });
+  b.addEventListener("click", () => confirmTurn(c));
+  return el("footer", { className: "footer" }, el("div", { className: "row" }, b));
 }
 
 /* ---------- render ---------- */
 
 function render() {
   const t = S.snap.turn;
+  if (pick.key !== turnKey()) pick = { key: turnKey(), skill: null, bonus: null };
+  const active = t.round > 0 && t.phase === "allies" ? byId(t.activeId) : undefined;
   let body: Node;
   if (t.round === 0) body = setup();
   else if (t.phase === "enemies") body = reactions();
-  else body = byId(t.activeId) ? sheet(byId(t.activeId)!) : el("div");
-  const inv = invOpen && t.phase === "allies" && invOpen === t.activeId ? byId(invOpen) : undefined;
-  if (!inv) invOpen = null;
+  else body = active ? sheet(active) : el("div");
+  if (!active) invOpen = false;
 
+  let foot: Node = el("div");
+  if (isGM()) foot = footer();
+  else if (active && S.me?.id === active.id) foot = playerFooter(active);
+
+  // Keep focus (GM typing initiatives) across re-renders caused by other players.
+  const focused = (document.activeElement as HTMLElement | null)?.dataset?.fk;
   app.replaceChildren(
     header(),
-    t.round > 0 ? orderBar() : el("div"),
-    el("main", { className: "content" }, body, inv && inventoryOverlay(inv)),
-    isGM() ? footer() : el("div"),
+    orderBar(),
+    el("main", { className: "content" }, body, active && invOpen && inventoryOverlay(active)),
+    foot,
   );
+  if (focused) {
+    const f = app.querySelector<HTMLInputElement>(`[data-fk="${focused}"]`);
+    if (f) {
+      f.focus();
+      f.setSelectionRange(f.value.length, f.value.length);
+    }
+  }
 }
 
 startSession(() => render()).then((session) => {

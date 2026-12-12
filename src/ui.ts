@@ -43,3 +43,36 @@ export function confirmButton(
   });
   return b;
 }
+
+/** Short three-note chime, synthesized (no audio file). Browsers may mute it until the page was clicked once. */
+let audio: AudioContext | undefined;
+export function playChime() {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") audio.resume();
+    const t0 = audio.currentTime + 0.02;
+    [523.25, 659.25, 783.99].forEach((f, i) => {
+      const o = audio!.createOscillator();
+      const g = audio!.createGain();
+      o.type = "triangle";
+      o.frequency.value = f;
+      const t = t0 + i * 0.13;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.18, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      o.connect(g).connect(audio!.destination);
+      o.start(t);
+      o.stop(t + 0.55);
+    });
+  } catch {
+    /* no sound available */
+  }
+}
+
+/** Fair d20: rejection sampling on a crypto random byte, so every face has exactly 1/20. */
+export function rollD20() {
+  const b = new Uint8Array(1);
+  do crypto.getRandomValues(b);
+  while (b[0] >= 240);
+  return (b[0] % 20) + 1;
+}
