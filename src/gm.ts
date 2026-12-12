@@ -9,7 +9,7 @@ document.body.classList.add("gm-page");
 const app = document.getElementById("app")!;
 let s: Session;
 let editingHp: string | null = null;
-let tab: "enemies" | "msg" = "enemies";
+let tab: "enemies" | "msg" | "gold" = "enemies";
 
 /* ---------- message (old-RPG letter to chosen players) ---------- */
 
@@ -84,7 +84,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const enemies = () => s.snap.gm.enemies;
 
 function save(list: Enemy[]) {
-  s.commit({ gm: { enemies: list } });
+  s.commit({ gm: { ...s.snap.gm, enemies: list } });
 }
 function update(id: string, fn: (e: Enemy) => Enemy) {
   save(enemies().map((e) => (e.id === id ? fn(e) : e)));
@@ -200,6 +200,30 @@ function addEnemyForm() {
   return form;
 }
 
+/* ---------- gold ---------- */
+
+const GOLD_MAX = 20;
+function goldTab() {
+  const gold = s.snap.gm.gold ?? 0;
+  const set = (n: number) => s.commit({ gm: { ...s.snap.gm, gold: Math.max(0, Math.min(GOLD_MAX, n)) } });
+  const step = (txt: string, d: number) => {
+    const b = el("button", { className: "mini", textContent: txt });
+    b.addEventListener("click", () => set(gold + d));
+    return b;
+  };
+  const coins = Array.from({ length: GOLD_MAX }, (_, i) => {
+    const c = el("button", { className: `coin ${i < gold ? "on" : ""}`, title: String(i + 1) });
+    c.addEventListener("click", () => set(i + 1 === gold ? i : i + 1));
+    return c;
+  });
+  return el(
+    "section",
+    { className: "gold" },
+    el("div", { className: "gold-top" }, step("−", -1), el("strong", { className: "gold-val" }, String(gold), el("small", { textContent: `/${GOLD_MAX}` })), step("+", 1)),
+    el("div", { className: "coins" }, ...coins),
+  );
+}
+
 /** Room changes do not redraw the message form, so typing is never interrupted. */
 function render() {
   if (tab === "msg") return;
@@ -215,7 +239,7 @@ function tabs() {
     });
     return x;
   };
-  return el("div", { className: "tabs" }, b("enemies", "👁 Ennemis"), b("msg", "📜 Message"));
+  return el("div", { className: "tabs" }, b("enemies", "👁 Ennemis"), b("msg", "📜 Message"), b("gold", "🪙 Or"));
 }
 
 function renderNow() {
@@ -232,7 +256,9 @@ function renderNow() {
       "div",
       { className: "gm" },
       el("div", { className: "sheet-head" }, tabs(), close),
-      ...(tab === "msg"
+      ...(tab === "gold"
+        ? [goldTab()]
+        : tab === "msg"
         ? [messageTab()]
         : [t.round > 0 && t.phase === "allies" && reactionsBlock(), ...enemies().map(enemyCard), addEnemyForm()]),
     ),

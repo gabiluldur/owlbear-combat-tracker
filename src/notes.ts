@@ -70,7 +70,8 @@ function save() {
     const html = clean(text.innerHTML).slice(0, MAX);
     if (html === lastSaved) return;
     lastSaved = html;
-    if (OBR.isAvailable) OBR.room.setMetadata({ [KEY]: html });
+    if (OBR.isAvailable)
+      OBR.room.setMetadata({ [KEY]: html }).catch(() => OBR.notification.show("Notes non enregistrées", "ERROR"));
     else localStorage.setItem(KEY, JSON.stringify(html));
   }, 500);
 }
@@ -100,9 +101,12 @@ app.querySelector("[data-close]")!.addEventListener("click", () => {
 });
 
 if (OBR.isAvailable) {
-  OBR.onReady(async () => {
-    show((await OBR.room.getMetadata())[KEY]);
+  OBR.onReady(() => {
     OBR.room.onMetadataChange((m) => show(m[KEY]));
+    OBR.room
+      .getMetadata()
+      .then((m) => show(m[KEY]))
+      .catch(() => OBR.notification.show("Notes indisponibles", "ERROR"));
   });
 } else {
   show(JSON.parse(localStorage.getItem(KEY) ?? "null"));

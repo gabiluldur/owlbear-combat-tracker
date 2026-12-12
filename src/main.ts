@@ -118,7 +118,7 @@ function endCombat() {
     used: all<string[]>([]),
     init: all<number | null>(null),
     ready: all(null),
-    gm: { enemies },
+    gm: { ...S.snap.gm, enemies },
   });
 }
 

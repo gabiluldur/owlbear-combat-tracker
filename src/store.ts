@@ -52,6 +52,8 @@ export interface Enemy {
 /** GM-only data, never shown in players' windows. */
 export interface GmState {
   enemies: Enemy[];
+  /** Party gold, 0–20. */
+  gold?: number;
 }
 
 /**
@@ -120,7 +122,7 @@ function fromRecord(meta: Record<string, unknown>): Snapshot {
     init: {},
     ready: {},
     react: {},
-    gm: { enemies: Array.isArray(gm?.enemies) ? gm.enemies : [] },
+    gm: { enemies: Array.isArray(gm?.enemies) ? gm.enemies : [], gold: typeof gm?.gold === "number" ? gm.gold : 0 },
   };
   for (const c of CHARACTERS) {
     const used = meta[key("used", c.id)];
