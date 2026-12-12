@@ -202,7 +202,7 @@ function addEnemyForm() {
 
 /* ---------- timer ---------- */
 
-const timer = { min: 1, sec: 0, running: false };
+const timer = { min: 0, sec: 0, running: false };
 let timerOff: number | undefined;
 async function broadcastTimer(seconds: number) {
   const msg: TimerMsg = { seconds };
@@ -223,13 +223,22 @@ function timerTab() {
   };
   const presets = [30, 60, 120, 300].map((sec) => {
     const b = el("button", { className: "chip-btn", textContent: sec < 60 ? `${sec} s` : `${sec / 60} min` });
+    b.textContent = `+ ${b.textContent}`;
     b.addEventListener("click", () => {
-      timer.min = Math.floor(sec / 60);
-      timer.sec = sec % 60;
+      const t = Math.min(99 * 60 + 59, timer.min * 60 + timer.sec + sec);
+      timer.min = Math.floor(t / 60);
+      timer.sec = t % 60;
       renderNow();
     });
     return b;
   });
+  const reset = el("button", { className: "chip-btn", textContent: "0", title: "Remettre à zéro" });
+  reset.addEventListener("click", () => {
+    timer.min = 0;
+    timer.sec = 0;
+    renderNow();
+  });
+  presets.push(reset);
   const total = timer.min * 60 + timer.sec;
   const go = el("button", {
     className: `btn primary wide ${timer.running ? "danger" : ""}`,
@@ -258,7 +267,7 @@ function timerTab() {
 
 /* ---------- gold ---------- */
 
-const GOLD_MAX = 20;
+const GOLD_MAX = 15;
 function goldTab() {
   const gold = s.snap.gm.gold ?? 0;
   const set = (n: number) => s.commit({ gm: { ...s.snap.gm, gold: Math.max(0, Math.min(GOLD_MAX, n)) } });

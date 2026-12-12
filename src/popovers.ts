@@ -92,7 +92,7 @@ export async function openGm() {
   await OBR.popover.open({
     id: GM_ID,
     url: page("gm.html"),
-    width: 370,
+    width: 430,
     height: Math.min(560, h - 140),
     anchorReference: "POSITION",
     anchorPosition: { left: w - 12, top: 70 },
@@ -139,8 +139,8 @@ export async function openNotes() {
   await OBR.popover.open({
     id: NOTES_ID,
     url: page("notes.html"),
-    width: 340,
-    height: Math.min(460, h - 140),
+    width: 600,
+    height: Math.min(900, h - 100),
     anchorReference: "POSITION",
     anchorPosition: { left: 70, top: 70 },
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -187,8 +187,8 @@ export function closeLetter() {
 }
 
 /** Big "Tour de X" banner across the middle of the screen; it closes itself. */
-export async function openBanner(name: string, emoji: string) {
-  const url = page(`banner.html?n=${encodeURIComponent(name)}&e=${encodeURIComponent(emoji)}`);
+export async function openBanner(name: string, enemy = false) {
+  const url = page(enemy ? "banner.html?enemy=1" : `banner.html?n=${encodeURIComponent(name)}`);
   if (!OBR.isAvailable) {
     window.open(url, "banner");
     return;

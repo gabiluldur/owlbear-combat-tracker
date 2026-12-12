@@ -104,13 +104,58 @@ export function playReact() {
  * Short epic fanfare (synthesized brass + timpani): "ta-ta-taaa" rising to a held major chord.
  * Browsers may keep it silent until the page has been clicked once.
  */
-export function playTurnSound() {
+/*
+ * Turn sound (war drums). Browsers keep sound off in an extension window until it was clicked:
+ * the first click in the window unlocks one shared AudioContext, which then stays allowed.
+ */
+let drums: Promise<AudioBuffer> | undefined;
+const ctx = () => (audio ??= new AudioContext());
+const loadDrums = () =>
+  (drums ??= fetch(new URL("sounds/turn.mp3", location.href).href)
+    .then((r) => r.arrayBuffer())
+    .then((b) => ctx().decodeAudioData(b)));
+
+export function unlockAudio() {
+  const unlock = () => {
+    const c = ctx();
+    if (c.state !== "running") c.resume();
+    const s = c.createBufferSource();
+    s.buffer = c.createBuffer(1, 1, 22050);
+    s.connect(c.destination);
+    s.start();
+    loadDrums().catch(() => (drums = undefined));
+  };
+  for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, unlock, { capture: true });
+}
+
+export async function playTurnSound() {
   try {
-    const a = new Audio(new URL("sounds/turn.mp3", location.href).href);
-    a.volume = 0.8;
-    a.play().catch(() => playFanfare());
+    const c = ctx();
+    if (c.state !== "running") await c.resume();
+    const s = c.createBufferSource();
+    s.buffer = await loadDrums();
+    const g = c.createGain();
+    g.gain.value = 0.9;
+    s.connect(g).connect(c.destination);
+    s.start();
   } catch {
-    playFanfare();
+    drums = undefined;
+  }
+}
+
+/** Plays the drums once per turn start (ally turn or enemy phase), even if several windows are open. */
+let lastTurn: string | null | undefined;
+export function turnSoundFor(t: { round: number; phase: string; activeId: string | null }) {
+  const key = t.round > 0 ? `${t.round}-${t.phase}-${t.phase === "allies" ? t.activeId : ""}` : null;
+  const first = lastTurn === undefined;
+  if (key !== lastTurn) {
+    lastTurn = key;
+    // Another window of this browser may have just played it.
+    const [k, at] = (localStorage.getItem("tpt-ui/drums") ?? "|0").split("|");
+    if (!first && key && !(k === key && Date.now() - Number(at) < 3000)) {
+      localStorage.setItem("tpt-ui/drums", `${key}|${Date.now()}`);
+      playTurnSound();
+    }
   }
 }
 

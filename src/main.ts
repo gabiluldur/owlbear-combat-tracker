@@ -4,7 +4,9 @@ import { linkedItem, spent, spentToken, usable } from "./inventory";
 import { openGm, openNotes, openSheet, openTracker } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Patch } from "./store";
-import { el, icon, rollD20, type IconName } from "./ui";
+import { el, icon, rollD20, turnSoundFor, unlockAudio, type IconName } from "./ui";
+
+unlockAudio();
 
 const app = document.getElementById("app")!;
 let S: Session;
@@ -486,6 +488,7 @@ function playerFooter(c: Character) {
 /* ---------- render ---------- */
 
 function render() {
+  turnSoundFor(S.snap.turn);
   trackReactions();
   const t = S.snap.turn;
   if (pick.key !== turnKey()) pick = { key: turnKey(), skill: null, bonus: null };

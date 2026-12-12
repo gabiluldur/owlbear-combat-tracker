@@ -70,3 +70,21 @@ strong {
 
 #app.out .band { animation: shut 0.5s ease-in forwards; clip-path: inset(0 0 0 0); }
 @keyframes shut { to { clip-path: inset(50% 0 50% 0); opacity: 0; } }
+
+/* ---------- enemy turn: same banner, in blood red ---------- */
+.enemy .band {
+  background: linear-gradient(90deg, rgba(20, 4, 4, 0) 0%, rgba(26, 6, 6, 0.93) 14%, rgba(40, 8, 8, 0.97) 50%, rgba(26, 6, 6, 0.93) 86%, rgba(20, 4, 4, 0) 100%);
+}
+.enemy .band::before, .enemy .band::after {
+  background: linear-gradient(90deg, transparent, #8f1d1d 15%, #ff8a7a 50%, #8f1d1d 85%, transparent);
+  box-shadow: 0 0 12px rgba(255, 70, 60, 0.75);
+}
+.enemy small { color: #ff9b8f; }
+.enemy strong {
+  background: linear-gradient(180deg, #ffe1dc 0%, #ff6b5b 45%, #a31616 78%, #ffb3a8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 3px 0 #2a0505) drop-shadow(0 0 20px rgba(255, 60, 50, 0.55));
+}
+.enemy .orn { filter: hue-rotate(-48deg) saturate(2.2) drop-shadow(0 0 6px rgba(255, 60, 50, 0.6)); }
+.enemy .shine { background-image: linear-gradient(105deg, transparent 35%, rgba(255, 200, 190, 0.25) 48%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 200, 190, 0.25) 52%, transparent 65%); }

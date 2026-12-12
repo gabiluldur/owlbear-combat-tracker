@@ -33,10 +33,11 @@ OBR.onReady(async () => {
   store.subscribe((snap) => {
     const t = snap.turn;
     const was = prev.turn;
+    if (t.round > 0 && t.phase === "enemies" && (was.phase !== "enemies" || was.round !== t.round)) openBanner("", true);
     const newTurn = t.round > 0 && t.phase === "allies" && t.activeId && (was.activeId !== t.activeId || was.round !== t.round || was.phase !== t.phase);
     if (newTurn) {
       const c = CHARACTERS.find((x) => x.id === t.activeId);
-      if (c) openBanner(c.name, c.emoji);
+      if (c) openBanner(c.name);
       if (me && t.activeId === me.id) OBR.notification.show("C'est ton tour !", "INFO");
     }
     for (const c of CHARACTERS) {

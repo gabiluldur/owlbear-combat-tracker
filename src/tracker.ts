@@ -5,7 +5,7 @@ import { addItem, NAME_MAX, refillItem, removeItem, useItem } from "./inventory"
 import { getCorner, nextCorner, openGm, openNotes, openSheet, openTracker, TRACKER_ID } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Resources } from "./store";
-import { confirmButton, el, icon, playReact, playTurnSound, type IconName } from "./ui";
+import { confirmButton, el, icon, playReact, turnSoundFor, unlockAudio, type IconName } from "./ui";
 
 document.body.classList.add("tracker-page");
 const app = document.getElementById("app")!;
@@ -13,7 +13,7 @@ let s: Session;
 let selected = "";
 let editing: string | null = null; // "hp" | "psy" while typing a value
 let adding = false;
-let lastActive: string | null = null;
+unlockAudio();
 const seenReact: Record<string, number> = {};
 let reactReady = false;
 
@@ -290,10 +290,7 @@ function header(c: Character | undefined) {
 
 function render() {
   // Fanfare for everyone when a player's turn starts.
-  const t = s.snap.turn;
-  const active = t.round > 0 && t.phase === "allies" ? `${t.round}-${t.activeId}` : null;
-  if (active && lastActive !== active) playTurnSound();
-  lastActive = active;
+  turnSoundFor(s.snap.turn);
   // Reaction sound for everyone when someone reacts.
   for (const ch of CHARACTERS) {
     const r = s.snap.react[ch.id];
@@ -338,7 +335,5 @@ function fit() {
 startSession(() => render()).then((session) => {
   s = session;
   selected = localStorage.getItem(UI + "char") ?? CHARACTERS[0].id;
-  const t0 = s.snap.turn;
-  lastActive = t0.round > 0 && t0.phase === "allies" ? `${t0.round}-${t0.activeId}` : null;
   render();
 });

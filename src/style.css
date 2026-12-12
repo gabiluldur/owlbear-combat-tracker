@@ -791,7 +791,7 @@ button.ability:hover, [class*="sec-"] button.ability:hover { border: 0; backgrou
 .gold-top { display: flex; align-items: center; justify-content: center; gap: 18px; }
 .gold-val { font-size: 34px; color: #ffd36b; min-width: 90px; text-align: center; text-shadow: 0 0 14px rgba(255, 200, 90, 0.35); }
 .gold-val small { font-size: 15px; color: var(--muted); }
-.coins { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+.coins { display: grid; grid-template-columns: repeat(5, 34px); justify-content: center; gap: 8px; }
 .coin {
   aspect-ratio: 1;
   border: 0;
