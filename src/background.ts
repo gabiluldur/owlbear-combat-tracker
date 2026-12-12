@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { CHARACTERS, characterForPlayer } from "./data";
+import { CHARACTERS } from "./data";
 import { closeTimer, LETTER_CHANNEL, openBanner, openTimer, TIMER_CHANNEL, type TimerMsg, openGm, openLetter, openTracker, type Letter } from "./popovers";
 import { createStore, type Snapshot } from "./store";
 
@@ -9,7 +9,6 @@ OBR.onReady(async () => {
   openTracker();
   const store = await createStore();
   const isGM = store.role === "GM";
-  const me = isGM ? undefined : characterForPlayer(store.playerName);
   const myId = await OBR.player.getId();
 
   OBR.broadcast.onMessage(LETTER_CHANNEL, (ev) => {
@@ -38,7 +37,6 @@ OBR.onReady(async () => {
     if (newTurn) {
       const c = CHARACTERS.find((x) => x.id === t.activeId);
       if (c) openBanner(c.name);
-      if (me && t.activeId === me.id) OBR.notification.show("C'est ton tour !", "INFO");
     }
     for (const c of CHARACTERS) {
       const r = snap.react[c.id];
