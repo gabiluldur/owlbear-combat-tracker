@@ -1,192 +1,328 @@
 import "./style.css";
-import { createStore, emptyState, type Store, type TurnState, type TurnWindow } from "./store";
+import { CHARACTERS, characterForPlayer, type Ability, type Character } from "./data";
+import { createStore, emptyTurn, type Patch, type Snapshot, type Store } from "./store";
 
 const app = document.getElementById("app")!;
 let store: Store;
-let state: TurnState = emptyState();
+let snap: Snapshot = { turn: emptyTurn(), used: {} };
+let me: Character | undefined;
+let confirmEnd = false;
 
 /* ---------- helpers ---------- */
 
+type Child = Node | string | null | false | undefined;
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
-  props: Partial<HTMLElementTagNameMap[K]> & { className?: string } = {},
-  ...children: (Node | string | null)[]
+  props: Partial<HTMLElementTagNameMap[K]> = {},
+  ...children: Child[]
 ): HTMLElementTagNameMap[K] {
   const node = Object.assign(document.createElement(tag), props);
-  for (const c of children) if (c !== null) node.append(c);
+  for (const c of children) if (c) node.append(c);
   return node;
 }
 
-/** Lowest initiative first; equal values keep the order they were added in. */
-const ordered = (s: TurnState) => [...s.windows].sort((a, b) => a.priority - b.priority);
+const isGM = () => store.role === "GM";
+const byId = (id: string | null) => CHARACTERS.find((c) => c.id === id);
 
-const toInt = (v: string) => {
-  const n = parseInt(v.replace(",", "."), 10);
-  return Number.isFinite(n) ? n : 0;
-};
-
-const isMe =(w: TurnWindow) =>
-  w.name.trim().toLowerCase() === store.playerName.trim().toLowerCase();
-
-async function commit(next: TurnState) {
-  state = next;
-  render();
-  await store.save(state);
+/** Ally order: "always first" characters, then lowest initiative first; ties keep sheet order. */
+function order(): Character[] {
+  const init = snap.turn.initiative;
+  const val = (c: Character) => (c.alwaysFirst ? -Infinity : init[c.id] ?? Infinity);
+  return CHARACTERS.map((c, i) => ({ c, i }))
+    .sort((a, b) => val(a.c) - val(b.c) || a.i - b.i)
+    .map(({ c }) => c);
 }
 
-/* ---------- GM actions ---------- */
-
-function addWindow(name: string, priority: number) {
-  const w: TurnWindow = { id: crypto.randomUUID(), name, priority };
-  commit({ ...state, windows: [...state.windows, w] });
-}
-
-function updateWindow(id: string, patch: Partial<TurnWindow>) {
-  commit({ ...state, windows: state.windows.map((w) => (w.id === id ? { ...w, ...patch } : w)) });
-}
-
-function removeWindow(id: string) {
-  const list = ordered(state);
-  let activeId = state.activeId;
-  if (activeId === id) {
-    // Hand the turn to the next window in order.
-    const rest = list.filter((w) => w.id !== id);
-    const idx = list.findIndex((w) => w.id === id);
-    activeId = rest.length ? (rest[idx] ?? rest[0]).id : null;
+/** Shortest prefix that tells characters apart: "T", "A", "C", but "Go" / "Gr". */
+function initial(c: Character) {
+  for (let n = 1; n <= c.name.length; n++) {
+    const p = c.name.slice(0, n).toLowerCase();
+    if (!CHARACTERS.some((o) => o !== c && o.name.toLowerCase().startsWith(p))) {
+      return c.name[0].toUpperCase() + c.name.slice(1, n);
+    }
   }
-  commit({ ...state, windows: state.windows.filter((w) => w.id !== id), activeId });
+  return c.name;
 }
 
-function nextTurn() {
-  const list = ordered(state);
-  if (!list.length) return;
-  const idx = list.findIndex((w) => w.id === state.activeId);
-  if (idx === -1) commit({ ...state, activeId: list[0].id, round: Math.max(state.round, 1) });
-  else if (idx === list.length - 1) commit({ ...state, activeId: list[0].id, round: state.round + 1 });
-  else commit({ ...state, activeId: list[idx + 1].id });
+async function commit(patch: Patch, redraw = true) {
+  snap = {
+    turn: patch.turn ?? snap.turn,
+    used: { ...snap.used, ...(patch.used ?? {}) },
+  };
+  if (redraw) render();
+  await store.save(patch);
+}
+
+/* ---------- actions ---------- */
+
+function setInitiative(id: string, raw: string) {
+  const n = parseInt(raw, 10);
+  const initiative = { ...snap.turn.initiative, [id]: Number.isFinite(n) ? n : null };
+  // No redraw: keeps the cursor in place while the GM tabs through the fields.
+  commit({ turn: { ...snap.turn, initiative } }, false);
+}
+
+function next() {
+  const t = snap.turn;
+  const list = order();
+  if (t.round === 0) {
+    commit({ turn: { ...t, round: 1, phase: "allies", activeId: list[0].id } });
+  } else if (t.phase === "allies") {
+    const idx = list.findIndex((c) => c.id === t.activeId);
+    if (idx >= list.length - 1) commit({ turn: { ...t, phase: "enemies", activeId: null } });
+    else commit({ turn: { ...t, activeId: list[idx + 1].id } });
+  } else {
+    commit({ turn: { ...t, round: t.round + 1, phase: "allies", activeId: list[0].id } });
+  }
 }
 
 function endCombat() {
-  commit({ ...state, activeId: null, round: 0 });
+  if (!confirmEnd) {
+    confirmEnd = true;
+    render();
+    setTimeout(() => {
+      confirmEnd = false;
+      render();
+    }, 3000);
+    return;
+  }
+  confirmEnd = false;
+  const used = Object.fromEntries(CHARACTERS.map((c) => [c.id, [] as string[]]));
+  commit({ turn: { ...snap.turn, round: 0, phase: "allies", activeId: null }, used });
 }
 
-/* ---------- rendering ---------- */
+/** The character's player can tick an unused 1C; the GM can tick and untick anything. */
+function canToggle(c: Character, used: boolean) {
+  if (isGM()) return true;
+  return !used && me?.id === c.id;
+}
+
+function toggleOnce(c: Character, a: Ability) {
+  const list = snap.used[c.id] ?? [];
+  const used = list.includes(a.id);
+  if (!canToggle(c, used)) return;
+  commit({ used: { [c.id]: used ? list.filter((x) => x !== a.id) : [...list, a.id] } });
+}
+
+/* ---------- pieces ---------- */
 
 function header() {
-  const inCombat = state.round > 0;
+  const t = snap.turn;
+  const label = t.round === 0 ? "Hors combat" : `Round ${t.round} · ${t.phase === "allies" ? "Alliés" : "Ennemis"}`;
+  const sub = isGM() ? "Vue MJ" : me ? `Joueur · ${me.name}` : `Spectateur · ${store.playerName}`;
   return el(
     "header",
     { className: "header" },
-    el("div", {},
-      el("h1", { textContent: "Tour par tour" }),
-      el("p", { className: "sub", textContent: store.role === "GM" ? "Vue MJ" : `Joueur · ${store.playerName}` }),
+    el("div", {}, el("h1", { textContent: "Tour par tour" }), el("p", { className: "sub", textContent: sub })),
+    el("span", { className: `round ${t.round ? (t.phase === "enemies" ? "enemy" : "on") : ""}`, textContent: label }),
+  );
+}
+
+function orderBar() {
+  const t = snap.turn;
+  const list = order();
+  const activeIdx = list.findIndex((c) => c.id === t.activeId);
+  const chips = list.map((c, i) => {
+    const state =
+      t.phase === "enemies" || (activeIdx !== -1 && i < activeIdx) ? "done" : i === activeIdx ? "now" : "next";
+    return el("span", {
+      className: `chip ${state} ${me?.id === c.id ? "mine" : ""}`,
+      textContent: initial(c),
+      title: c.name,
+    });
+  });
+  const enemy = el("span", {
+    className: `chip enemy ${t.phase === "enemies" ? "now" : "next"}`,
+    textContent: "E",
+    title: "Phase ennemie",
+  });
+  return el("nav", { className: "order" }, ...chips, el("span", { className: "sep" }), enemy);
+}
+
+function abilityRow(c: Character, a: Ability) {
+  const used = !!a.once && (snap.used[c.id] ?? []).includes(a.id);
+  const clickable = !!a.once && canToggle(c, used);
+  const row = el(
+    clickable ? "button" : "div",
+    { className: `ability ${a.once ? "once" : ""} ${used ? "used" : ""} ${clickable ? "clickable" : ""}` },
+    a.once && el("span", { className: "check", textContent: used ? "✓" : "" }),
+    el(
+      "span",
+      { className: "ability-main" },
+      el("span", { className: "ability-name", textContent: a.name }),
+      a.note && el("span", { className: "ability-note", textContent: a.note }),
     ),
-    el("span", {
-      className: `round ${inCombat ? "on" : ""}`,
-      textContent: inCombat ? `Round ${state.round}` : "Hors combat",
-    }),
+    el(
+      "span",
+      { className: "ability-tags" },
+      a.base && el("span", { className: "pill base", textContent: "Défaut" }),
+      a.cost && el("span", { className: "pill cost", textContent: a.cost }),
+      a.once && el("span", { className: "pill once", textContent: used ? "Utilisé" : "1C" }),
+    ),
+  );
+  if (clickable) {
+    row.title = used ? "Annuler (MJ)" : "Utiliser (1 fois par combat)";
+    row.addEventListener("click", () => toggleOnce(c, a));
+  }
+  return row;
+}
+
+function section(title: string, c: Character, items: Ability[]) {
+  return el(
+    "section",
+    { className: "section" },
+    el("h3", { textContent: title }),
+    el("div", { className: "abilities" }, ...items.map((a) => abilityRow(c, a))),
   );
 }
 
-function card(w: TurnWindow, gm: boolean) {
-  const active = w.id === state.activeId;
-  const mine = !gm && isMe(w);
-  const cls = ["card", active && "active", mine && "mine"].filter(Boolean).join(" ");
-
-  if (!gm) {
-    return el("li", { className: cls },
-      el("span", { className: "prio", textContent: String(w.priority) }),
-      el("span", { className: "name", textContent: w.name }),
-      mine ? el("span", { className: "tag you", textContent: "Toi" }) : null,
-      active ? el("span", { className: "tag now", textContent: "En cours" }) : null,
-    );
-  }
-
-  const prio = el("input", { className: "prio-input", type: "text", inputMode: "numeric", value: String(w.priority), title: "Initiative" });
-  prio.addEventListener("change", () => updateWindow(w.id, { priority: toInt(prio.value) }));
-
-  const name = el("input", { className: "name-input", value: w.name, placeholder: "Nom", maxLength: 40 });
-  name.addEventListener("change", () => {
-    const v = name.value.trim();
-    if (v) updateWindow(w.id, { name: v });
-    else name.value = w.name;
-  });
-
-  const del = el("button", { className: "icon-btn", title: "Supprimer", textContent: "✕" });
-  del.addEventListener("click", () => removeWindow(w.id));
-
-  return el("li", { className: cls },
-    prio,
-    name,
-    active ? el("span", { className: "tag now", textContent: "En cours" }) : null,
-    del,
+function sheet(c: Character) {
+  const mine = me?.id === c.id;
+  return el(
+    "article",
+    { className: `sheet ${mine ? "mine" : ""}` },
+    el(
+      "div",
+      { className: "sheet-head" },
+      el("span", { className: "avatar", textContent: c.emoji }),
+      el("h2", { textContent: c.name }),
+      mine && el("span", { className: "tag you", textContent: "C'est ton tour !" }),
+    ),
+    section("Compétences", c, c.skills),
+    section("Actions bonus", c, c.bonus),
+    el(
+      "section",
+      { className: "section" },
+      el("h3", { textContent: "Dégâts" }),
+      el(
+        "div",
+        { className: "damage" },
+        el("div", { className: "dmg" }, el("span", { className: "dmg-label", textContent: "Base ⚔️" }), el("strong", { textContent: c.damage.base })),
+        el(
+          "div",
+          { className: "dmg" },
+          el("span", { className: "dmg-label", textContent: "Bonus 🎲" }),
+          el("strong", { textContent: c.damage.bonus }),
+          c.damage.bonusNote && el("span", { className: "dmg-note", textContent: c.damage.bonusNote }),
+        ),
+      ),
+    ),
   );
 }
 
-function list(gm: boolean) {
-  const items = ordered(state);
-  if (!items.length) {
-    return el("div", { className: "empty" },
-      el("p", { textContent: gm ? "Aucune fenêtre pour l'instant." : "Le MJ n'a pas encore préparé de tour." }),
-      gm ? el("p", { className: "hint", textContent: "Ajoute un nom et son initiative ci-dessous." }) : null,
+function reactions() {
+  return el(
+    "article",
+    { className: "reactions" },
+    el(
+      "div",
+      { className: "react-title" },
+      el("h2", { textContent: "🪃 Réactions" }),
+      el("span", { className: "hint", textContent: "si leur condition se déclenche" }),
+    ),
+    ...CHARACTERS.map((c) =>
+      el(
+        "div",
+        { className: `react-block ${me?.id === c.id ? "mine" : ""}` },
+        el("h3", { textContent: `${c.emoji} ${c.name}` }),
+        el("div", { className: "abilities" }, ...c.reactions.map((a) => abilityRow(c, a))),
+      ),
+    ),
+  );
+}
+
+function setup() {
+  const list = CHARACTERS; // fixed order while typing; the real order shows once combat starts
+  if (!isGM()) {
+    return el(
+      "div",
+      { className: "empty" },
+      el("p", { textContent: "Le combat n'a pas encore commencé." }),
+      el("p", { className: "hint", textContent: "Ta fiche s'affichera ici quand ce sera ton tour." }),
     );
   }
-  return el("ol", { className: "list" }, ...items.map((w) => card(w, gm)));
+  return el(
+    "section",
+    { className: "setup" },
+    el("h3", { textContent: "Initiative" }),
+    el("p", { className: "hint", textContent: "La plus basse joue en premier. Entrée ou Tab pour valider." }),
+    el(
+      "ol",
+      { className: "init-list" },
+      ...list.map((c) => {
+        const field = c.alwaysFirst
+          ? el("span", { className: "pill first", textContent: "Toujours 1er" })
+          : (() => {
+              const v = snap.turn.initiative[c.id];
+              const input = el("input", {
+                className: "init-input",
+                inputMode: "numeric",
+                placeholder: "—",
+                value: v == null ? "" : String(v),
+                title: "Initiative",
+              });
+              input.addEventListener("change", () => setInitiative(c.id, input.value));
+              return input;
+            })();
+        return el(
+          "li",
+          { className: "init-row" },
+          el("span", { className: "avatar sm", textContent: c.emoji }),
+          el("span", { className: "init-name", textContent: c.name }),
+          field,
+        );
+      }),
+    ),
+  );
 }
 
-function playerBanner() {
-  const active = state.windows.find((w) => w.id === state.activeId);
-  if (!active) return null;
-  if (isMe(active)) return el("div", { className: "banner me", textContent: "C'est ton tour !" });
-  return el("div", { className: "banner" }, "Au tour de ", el("strong", { textContent: active.name }));
-}
-
-function gmControls() {
-  const name = el("input", { className: "name-input", placeholder: "Nom du joueur", maxLength: 40, required: true });
-  const prio = el("input", { className: "prio-input", type: "text", inputMode: "numeric", placeholder: "Init", title: "Initiative" });
-  const add = el("button", { className: "btn", type: "submit", textContent: "Ajouter" });
-  const form = el("form", { className: "add" }, prio, name, add);
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const n = name.value.trim();
-    if (!n) return;
-    addWindow(n, toInt(prio.value));
-    requestAnimationFrame(() => (app.querySelector(".add .prio-input") as HTMLInputElement | null)?.focus());
+function footer() {
+  const t = snap.turn;
+  const list = order();
+  let label = "Lancer le combat ▶";
+  if (t.round > 0) {
+    if (t.phase === "enemies") label = "Round suivant ▶";
+    else if (list.findIndex((c) => c.id === t.activeId) >= list.length - 1) label = "Phase ennemie ▶";
+    else label = "Suivant ▶";
+  }
+  const nextBtn = el("button", { className: "btn primary", textContent: label });
+  nextBtn.addEventListener("click", next);
+  const end = el("button", {
+    className: `btn ghost ${confirmEnd ? "danger" : ""}`,
+    disabled: t.round === 0,
+    textContent: confirmEnd ? "Confirmer ?" : "Fin du combat",
+    title: "Remet les 1C à zéro",
   });
-
-  const hasWindows = state.windows.length > 0;
-  const next = el("button", {
-    className: "btn primary",
-    disabled: !hasWindows,
-    textContent: state.activeId ? "Suivant ▶" : "Lancer le combat ▶",
-  });
-  next.addEventListener("click", nextTurn);
-
-  const end = el("button", { className: "btn ghost", disabled: state.round === 0, textContent: "Fin du combat" });
   end.addEventListener("click", endCombat);
-
-  return el("footer", { className: "footer" }, form, el("div", { className: "row" }, end, next));
+  return el("footer", { className: "footer" }, el("div", { className: "row" }, end, nextBtn));
 }
+
+/* ---------- render ---------- */
 
 function render() {
-  const gm = store.role === "GM";
+  const t = snap.turn;
+  let body: Node;
+  if (t.round === 0) body = setup();
+  else if (t.phase === "enemies") body = reactions();
+  else body = byId(t.activeId) ? sheet(byId(t.activeId)!) : el("div");
+
   app.replaceChildren(
     header(),
-    gm ? el("div") : playerBanner() ?? el("div"),
-    el("main", { className: "content" }, list(gm)),
-    gm ? gmControls() : el("div"),
+    t.round > 0 ? orderBar() : el("div"),
+    el("main", { className: "content" }, body),
+    isGM() ? footer() : el("div"),
   );
 }
-
-/* ---------- boot ---------- */
 
 createStore().then(async (s) => {
   store = s;
-  state = await store.load();
+  me = isGM() ? undefined : characterForPlayer(store.playerName);
+  snap = await store.load();
   render();
   store.subscribe((incoming) => {
-    if (JSON.stringify(incoming) === JSON.stringify(state)) return; // own echo
-    state = incoming;
+    if (JSON.stringify(incoming) === JSON.stringify(snap)) return; // own echo
+    snap = incoming;
     render();
   });
 });
