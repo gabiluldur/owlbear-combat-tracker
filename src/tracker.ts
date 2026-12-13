@@ -2,10 +2,10 @@ import "./style.css";
 import OBR from "@owlbear-rodeo/sdk";
 import { CHARACTERS, type Character, type Item, type ItemKind } from "./data";
 import { addItem, NAME_MAX, refillItem, removeItem, useItem } from "./inventory";
-import { getCorner, nextCorner, openGm, openNotes, openSheet, openTracker, TRACKER_ID } from "./popovers";
+import { ENEMY_REACT_CHANNEL, getCorner, nextCorner, openGm, openNotes, openSheet, openTracker, TRACKER_ID } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Resources } from "./store";
-import { confirmButton, el, icon, actionSoundsFor, playReact, turnSoundFor, unlockAudio, type IconName } from "./ui";
+import { confirmButton, el, icon, actionSoundsFor, playEnemyReact, playReact, turnSoundFor, unlockAudio, type IconName } from "./ui";
 
 document.body.classList.add("tracker-page");
 const app = document.getElementById("app")!;
@@ -14,6 +14,13 @@ let selected = "";
 let editing: string | null = null; // "hp" | "psy" while typing a value
 let adding = false;
 unlockAudio();
+if (OBR.isAvailable)
+  OBR.onReady(() =>
+    OBR.broadcast.onMessage(ENEMY_REACT_CHANNEL, (ev) => {
+      const key = (ev.data as { key?: string })?.key;
+      if (key) playEnemyReact(key);
+    }),
+  );
 const seenReact: Record<string, number> = {};
 let reactReady = false;
 

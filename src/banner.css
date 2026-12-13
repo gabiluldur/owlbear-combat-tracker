@@ -88,3 +88,12 @@ strong {
 }
 .enemy .orn { filter: hue-rotate(-48deg) saturate(2.2) drop-shadow(0 0 6px rgba(255, 60, 50, 0.6)); }
 .enemy .shine { background-image: linear-gradient(105deg, transparent 35%, rgba(255, 200, 190, 0.25) 48%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 200, 190, 0.25) 52%, transparent 65%); }
+
+/* ---------- enemy reaction: red alert, trembles once ---------- */
+.react .band { animation: open 0.35s ease-out forwards, quake 0.4s 0.75s ease-in-out; }
+@keyframes quake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.react small { letter-spacing: 5px; }
+strong.long { font-size: 38px; letter-spacing: 2px; max-width: 70vw; text-align: center; line-height: 1.1; }

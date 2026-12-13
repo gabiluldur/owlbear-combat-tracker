@@ -1,12 +1,20 @@
 import "./style.css";
+import OBR from "@owlbear-rodeo/sdk";
 import { CHARACTERS, psyCost, type Ability, type Character, type Item } from "./data";
 import { linkedItem, spent, spentToken, usable } from "./inventory";
-import { openGm, openNotes, openSheet, openTracker } from "./popovers";
+import { ENEMY_REACT_CHANNEL, openGm, openNotes, openSheet, openTracker } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Patch } from "./store";
-import { el, icon, actionSoundsFor, rollD20, turnSoundFor, unlockAudio, type IconName } from "./ui";
+import { el, icon, actionSoundsFor, playEnemyReact, rollD20, turnSoundFor, unlockAudio, type IconName } from "./ui";
 
 unlockAudio();
+if (OBR.isAvailable)
+  OBR.onReady(() =>
+    OBR.broadcast.onMessage(ENEMY_REACT_CHANNEL, (ev) => {
+      const key = (ev.data as { key?: string })?.key;
+      if (key) playEnemyReact(key);
+    }),
+  );
 
 const app = document.getElementById("app")!;
 let S: Session;

@@ -156,6 +156,11 @@ async function playFile(path: string, when = 0, volume = 0.9) {
   }
 }
 
+/** Sting for an enemy reaction, played once per browser. */
+export function playEnemyReact(key: string) {
+  if (claim(`enemy-react-${key}`)) playFile("sounds/enemy-react.mp3");
+}
+
 export function playTurnSound() {
   playFile("sounds/turn.mp3");
 }

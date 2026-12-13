@@ -1,9 +1,11 @@
 import "./style.css";
 import OBR from "@owlbear-rodeo/sdk";
-import { closeGm, closeTimer, LETTER_CHANNEL, openLetter, openTimer, TIMER_CHANNEL, type Letter, type TimerMsg } from "./popovers";
+import { closeGm, closeTimer, ENEMY_REACT_CHANNEL, openBanner, type EnemyReact, LETTER_CHANNEL, openLetter, openTimer, TIMER_CHANNEL, type Letter, type TimerMsg } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Check, Enemy } from "./store";
-import { confirmButton, el } from "./ui";
+import { confirmButton, el, playEnemyReact, unlockAudio } from "./ui";
+
+unlockAudio();
 
 document.body.classList.add("gm-page");
 const app = document.getElementById("app")!;
@@ -94,9 +96,10 @@ function update(id: string, fn: (e: Enemy) => Enemy) {
 
 function checkRow(e: Enemy, kind: "skills" | "reactions", k: Check) {
   const box = el("input", { type: "checkbox", checked: k.done });
-  box.addEventListener("change", () =>
-    update(e.id, (x) => ({ ...x, [kind]: x[kind].map((y) => (y.id === k.id ? { ...y, done: box.checked } : y)) })),
-  );
+  box.addEventListener("change", () => {
+    update(e.id, (x) => ({ ...x, [kind]: x[kind].map((y) => (y.id === k.id ? { ...y, done: box.checked } : y)) }));
+    if (kind === "reactions" && box.checked) announceReaction(e, k);
+  });
   const del = el("button", { className: "x", textContent: "✕", title: "Supprimer" });
   del.addEventListener("click", () => update(e.id, (x) => ({ ...x, [kind]: x[kind].filter((y) => y.id !== k.id) })));
   return el("label", { className: `chk ${k.done ? "done" : ""}` }, box, el("span", { textContent: k.text }), del);
@@ -204,6 +207,14 @@ function addEnemyForm() {
 
 const timer = { min: 0, sec: 0, running: false };
 let timerOff: number | undefined;
+/** Red alert for everyone (GM included) when an enemy reaction is ticked. */
+function announceReaction(e: Enemy, k: Check) {
+  const msg: EnemyReact = { key: `${k.id}-${Date.now()}`, enemy: e.name, text: k.text };
+  playEnemyReact(msg.key);
+  if (OBR.isAvailable) OBR.broadcast.sendMessage(ENEMY_REACT_CHANNEL, msg, { destination: "ALL" });
+  else openBanner("", true, msg);
+}
+
 async function broadcastTimer(seconds: number) {
   const msg: TimerMsg = { seconds };
   if (OBR.isAvailable) await OBR.broadcast.sendMessage(TIMER_CHANNEL, msg, { destination: "ALL" });

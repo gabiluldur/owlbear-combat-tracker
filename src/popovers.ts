@@ -14,6 +14,13 @@ export interface TimerMsg {
   seconds: number;
 }
 export const LETTER_CHANNEL = `${NS}/letter`;
+/** The GM ticked an enemy reaction: everyone gets a red alert and a short sting. */
+export const ENEMY_REACT_CHANNEL = `${NS}/enemy-react`;
+export interface EnemyReact {
+  key: string;
+  enemy: string;
+  text: string;
+}
 export const TRACKER_WIDTH = 300;
 
 const page = (name: string) => new URL(name, location.href).href;
@@ -187,8 +194,14 @@ export function closeLetter() {
 }
 
 /** Big "Tour de X" banner across the middle of the screen; it closes itself. */
-export async function openBanner(name: string, enemy = false) {
-  const url = page(enemy ? "banner.html?enemy=1" : `banner.html?n=${encodeURIComponent(name)}`);
+export async function openBanner(name: string, enemy = false, react?: EnemyReact) {
+  const url = page(
+    react
+      ? `banner.html?react=1&n=${encodeURIComponent(react.enemy)}&a=${encodeURIComponent(react.text)}`
+      : enemy
+        ? "banner.html?enemy=1"
+        : `banner.html?n=${encodeURIComponent(name)}`,
+  );
   if (!OBR.isAvailable) {
     window.open(url, "banner");
     return;

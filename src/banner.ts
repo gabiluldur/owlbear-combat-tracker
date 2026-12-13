@@ -30,10 +30,14 @@ app.innerHTML = `
       </svg>
     </div>
   </div>`;
-const enemy = params.get("enemy") === "1";
+const react = params.get("react") === "1";
+const enemy = react || params.get("enemy") === "1";
 app.classList.toggle("enemy", enemy);
-app.querySelector("small")!.textContent = enemy ? "Tour" : "Tour de";
-app.querySelector("strong")!.textContent = enemy ? "Ennemi" : (params.get("n") ?? "");
+app.classList.toggle("react", react);
+const strong = app.querySelector("strong")!;
+app.querySelector("small")!.textContent = react ? `Réaction · ${params.get("n") ?? ""}` : enemy ? "Tour" : "Tour de";
+strong.textContent = react ? (params.get("a") ?? "") : enemy ? "Ennemi" : (params.get("n") ?? "");
+if (react && strong.textContent.length > 18) strong.classList.add("long");
 
 const close = () => (OBR.isAvailable ? OBR.popover.close(BANNER_ID) : undefined);
 setTimeout(() => app.classList.add("out"), 2900);
