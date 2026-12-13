@@ -35,9 +35,9 @@ const enemy = react || params.get("enemy") === "1";
 app.classList.toggle("enemy", enemy);
 app.classList.toggle("react", react);
 const strong = app.querySelector("strong")!;
-app.querySelector("small")!.textContent = react ? `Réaction · ${params.get("n") ?? ""}` : enemy ? "Tour" : "Tour de";
-strong.textContent = react ? (params.get("a") ?? "") : enemy ? "Ennemi" : (params.get("n") ?? "");
-if (react && strong.textContent.length > 18) strong.classList.add("long");
+app.querySelector("small")!.textContent = react ? (params.get("n") ?? "") : enemy ? "Tour" : "Tour de";
+strong.textContent = react ? "Réaction Ennemi Déclenchée" : enemy ? "Ennemi" : (params.get("n") ?? "");
+if (react) strong.classList.add("long");
 
 const close = () => (OBR.isAvailable ? OBR.popover.close(BANNER_ID) : undefined);
 setTimeout(() => app.classList.add("out"), 2900);

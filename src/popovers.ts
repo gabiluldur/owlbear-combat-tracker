@@ -197,7 +197,7 @@ export function closeLetter() {
 export async function openBanner(name: string, enemy = false, react?: EnemyReact) {
   const url = page(
     react
-      ? `banner.html?react=1&n=${encodeURIComponent(react.enemy)}&a=${encodeURIComponent(react.text)}`
+      ? `banner.html?react=1&n=${encodeURIComponent(react.enemy)}`
       : enemy
         ? "banner.html?enemy=1"
         : `banner.html?n=${encodeURIComponent(name)}`,
