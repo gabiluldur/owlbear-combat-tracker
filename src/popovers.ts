@@ -23,7 +23,12 @@ export interface EnemyReact {
 }
 export const TRACKER_WIDTH = 300;
 
-const page = (name: string) => new URL(name, location.href).href;
+/** Page URL tagged with the build, so Owlbear never shows a cached old page after an update. */
+const page = (name: string) => {
+  const u = new URL(name, location.href);
+  u.searchParams.set("v", __BUILD__);
+  return u.href;
+};
 
 export type Corner = "br" | "bl" | "tr";
 const CORNERS: Corner[] = ["br", "bl", "tr"];
@@ -37,7 +42,7 @@ export function getCorner(): Corner {
 export async function openTracker(corner: Corner = getCorner(), height = 420) {
   localStorage.setItem("tpt-ui/corner", corner);
   if (!OBR.isAvailable) {
-    window.open(page("tracker.html") + location.search, "tracker");
+    window.open(page("tracker.html" + location.search), "tracker");
     return;
   }
   const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
@@ -92,7 +97,7 @@ export function closeSheet() {
 /** GM-only window: enemies, their hidden HP and reactions. Top-right of the screen. */
 export async function openGm() {
   if (!OBR.isAvailable) {
-    window.open(page("gm.html") + location.search, "gm");
+    window.open(page("gm.html" + location.search), "gm");
     return;
   }
   const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
