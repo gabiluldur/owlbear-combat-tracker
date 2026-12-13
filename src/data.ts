@@ -95,6 +95,7 @@ export const CHARACTERS: Character[] = [
       { id: "crocus-fiole-nectar", name: "Fiole de Nectar", cost: "PSY 2", token: "nectar" },
       { id: "crocus-sarbacane", name: "Sarbacane de Verre", item: "crocus-sarbacane" },
       { id: "crocus-clairon", name: "Clairon de Victoire" },
+      { id: "crocus-rapiecage", name: "Rapiéçage" },
     ],
     reactions: [
       { id: "crocus-deplacement-inertie", name: "Déplacement inertie" },
@@ -122,7 +123,10 @@ export const CHARACTERS: Character[] = [
       { id: "akane-larmes-vie", name: "Larmes de Vie", cost: "PSY FULL" },
       { id: "akane-priere", name: "Prière Spirituelle", note: "Si PSY sous 50 %" },
     ],
-    bonus: [{ id: "akane-envolee-fee", name: "Envolade de fée" }],
+    bonus: [
+      { id: "akane-envolee-fee", name: "Envolade de fée" },
+      { id: "akane-connexion-spirituelle", name: "Connexion Spirituelle" },
+    ],
     reactions: [{ id: "akane-emotion-positive", name: "Réaction émotion positive", note: "Soin 2 PV à un allié proche" }],
     damage: {
       base: "2",
