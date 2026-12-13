@@ -1,5 +1,5 @@
 import "./style.css";
-import { CHARACTERS, type Ability, type Character, type Item } from "./data";
+import { CHARACTERS, psyCost, type Ability, type Character, type Item } from "./data";
 import { linkedItem, spent, spentToken, usable } from "./inventory";
 import { openGm, openNotes, openSheet, openTracker } from "./popovers";
 import { startSession, type Session } from "./session";
@@ -90,12 +90,37 @@ function next() {
   if (t.round === 0) {
     S.commit({ turn: { ...t, round: 1, phase: "allies", activeId: list[0].id } });
   } else if (t.phase === "allies") {
+    spendPsy();
     const idx = list.findIndex((c) => c.id === t.activeId);
     if (idx >= list.length - 1) S.commit({ turn: { ...t, phase: "enemies", activeId: null } });
     else S.commit({ turn: { ...t, activeId: list[idx + 1].id } });
   } else {
     S.commit({ turn: { ...t, round: t.round + 1, phase: "allies", activeId: list[0].id } });
   }
+}
+
+/** The GM validates the active player's confirmed turn: their PSY costs are paid. */
+function spendPsy() {
+  const c = CHARACTERS.find((x) => x.id === S.snap.turn.activeId);
+  const r = c && readyOf(c);
+  if (!c || !r) return;
+  const res = S.snap.res[c.id];
+  let psy = res.psy;
+  for (const id of [r.skill, r.bonus]) {
+    const { spend } = psyCost([...c.skills, ...c.bonus].find((a) => a.id === id));
+    psy = spend === "all" ? 0 : Math.max(0, psy - spend);
+  }
+  if (psy !== res.psy) S.commit({ res: { [c.id]: { ...res, psy } } });
+}
+
+/** PSY left for this action once the other pick (skill or bonus) is paid. */
+function psyShort(c: Character, a: Ability, kind: "skill" | "bonus") {
+  const { need } = psyCost(a);
+  if (!need) return false;
+  const otherId = kind === "skill" ? pick.bonus : pick.skill;
+  const other = psyCost([...c.skills, ...c.bonus].find((x) => x.id === otherId));
+  const left = S.snap.res[c.id].psy - (other.spend === "all" ? Infinity : other.spend);
+  return left < need;
 }
 
 function endCombat() {
@@ -249,12 +274,13 @@ function abilityRow(c: Character, a: Ability, kind: "skill" | "bonus" | "react")
   const empty = (!!a.item && !(item && item.qty > 0)) || (!!a.token && !(S.snap.res[c.id].tok[a.token] > 0));
   const ready = readyOf(c);
   const choosing = kind !== "react" && picking(c);
+  const short = choosing && pick[kind as "skill" | "bonus"] !== a.id && psyShort(c, a, kind as "skill" | "bonus");
   const picked = choosing ? pick[kind as "skill" | "bonus"] === a.id : !!ready && (ready.skill === a.id || ready.bonus === a.id);
 
   const cooling = kind === "react" && Date.now() < cooldownUntil;
   const flash = kind === "react" && fired[c.id]?.id === a.id && fired[c.id].until > Date.now();
   let onClick: (() => void) | null = null;
-  if (choosing && !used && !empty) onClick = () => togglePick(kind as "skill" | "bonus", a.id);
+  if (choosing && !used && !empty && !short) onClick = () => togglePick(kind as "skill" | "bonus", a.id);
   else if (kind === "react" && !isGM() && S.me?.id === c.id && !used && !cooling) onClick = () => fireReaction(c, a);
   else if (!choosing && a.once && isGM()) onClick = () => toggleOnce(c, a);
 
@@ -262,7 +288,7 @@ function abilityRow(c: Character, a: Ability, kind: "skill" | "bonus" | "react")
   const row = el(
     onClick ? "button" : "div",
     {
-      className: `ability ${a.once ? "once" : ""} ${used ? "used" : ""} ${empty ? "no-item" : ""} ${onClick ? "clickable" : ""} ${picked ? "picked" : ""} ${choosing ? "radio" : ""} ${flash ? "fired" : ""} ${cooling && S.me?.id === c.id ? "cooling" : ""}`,
+      className: `ability ${a.once ? "once" : ""} ${used ? "used" : ""} ${empty || short ? "no-item" : ""} ${onClick ? "clickable" : ""} ${picked ? "picked" : ""} ${choosing ? "radio" : ""} ${flash ? "fired" : ""} ${cooling && S.me?.id === c.id ? "cooling" : ""}`,
     },
     showCheck && el("span", { className: "check", textContent: choosing ? (picked ? "●" : "") : used ? "✓" : "" }),
     el(

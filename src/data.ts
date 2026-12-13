@@ -87,7 +87,10 @@ export const CHARACTERS: Character[] = [
       fixed("crocus-aiguille", "Aiguille et fil de qualité"),
       fixed("crocus-clairon", "Petit clairon en cuivre"),
     ],
-    skills: [{ id: "crocus-regard-preste", name: "Regard Preste", cost: "PSY 5", note: "+d6" }],
+    skills: [
+      { id: "crocus-aiguille", name: "Aiguille", base: true },
+      { id: "crocus-regard-preste", name: "Regard Preste", cost: "PSY 5", note: "+d6" },
+    ],
     bonus: [
       { id: "crocus-fiole-nectar", name: "Fiole de Nectar", cost: "PSY 2", token: "nectar" },
       { id: "crocus-sarbacane", name: "Sarbacane de Verre", item: "crocus-sarbacane" },
@@ -114,6 +117,7 @@ export const CHARACTERS: Character[] = [
       fixed("akane-serpe", "Serpe familiale"),
     ],
     skills: [
+      { id: "akane-serpe", name: "Serpe", base: true },
       { id: "akane-tambour-esprits", name: "Tambour des Esprits", cost: "PSY dX" },
       { id: "akane-larmes-vie", name: "Larmes de Vie", cost: "PSY FULL" },
       { id: "akane-priere", name: "Prière Spirituelle", note: "Si PSY sous 50 %" },
@@ -151,6 +155,7 @@ export const CHARACTERS: Character[] = [
     ],
     alwaysFirst: true,
     skills: [
+      { id: "tilun-cuisine", name: "Cuisine", base: true },
       { id: "tilun-teleportation", name: "Téléportation d'objet", cost: "PSY 3" },
       { id: "tilun-hallucination", name: "Hallucination Gnadéneïkoul", cost: "PSY 6" },
       { id: "tilun-animation", name: "Animation d'objet (petits)", cost: "PSY 4" },
@@ -214,6 +219,7 @@ export const CHARACTERS: Character[] = [
       objet("grim-collier", "Collier de chef de tribu Gnoll"),
     ],
     skills: [
+      { id: "grim-marteau", name: "Marteau", base: true },
       { id: "grim-protection-juste", name: "Protection du Juste", cost: "PSY 4", note: "1 tour : HIT = DEF" },
       { id: "grim-jugement-divin", name: "Jugement Divin", cost: "PSY 4", note: "d6 + 50 % Stun" },
     ],
@@ -228,6 +234,18 @@ export const CHARACTERS: Character[] = [
     damage: { base: "6", bonus: "1d8" },
   },
 ];
+
+/**
+ * PSY an action needs and spends. Fixed costs ("PSY 5") are spent when the GM validates the turn;
+ * "FULL" spends everything; dice costs ("PSY 1d4", "PSY dX") need at least 1 and are adjusted by hand.
+ */
+export function psyCost(a: Ability | undefined): { need: number; spend: number | "all" } {
+  const m = a?.cost?.match(/^PSY\s+(.+)$/);
+  if (!m) return { need: 0, spend: 0 };
+  if (/^\d+$/.test(m[1])) return { need: Number(m[1]), spend: Number(m[1]) };
+  if (m[1] === "FULL") return { need: 1, spend: "all" };
+  return { need: 1, spend: 0 };
+}
 
 /** Highest values in the group, so bars compare characters with each other. */
 export const GROUP_MAX = {
