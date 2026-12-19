@@ -20,6 +20,8 @@ export interface Resources {
   sh: number;
   /** Drum wheel position (Akane), 0–2. */
   wheel: number;
+  /** Round in which the player turned the wheel by hand (once per round, no drum that round). */
+  spun?: number;
   /** Permanent tokens left (Fiole, Flûte, Saké), by token id. */
   tok: Record<string, number>;
 }
@@ -138,6 +140,7 @@ function fromRecord(meta: Record<string, unknown>): Snapshot {
       rage: typeof res?.rage === "number" ? res.rage : 0,
       sh: typeof res?.sh === "number" ? res.sh : 0,
       wheel: typeof res?.wheel === "number" ? res.wheel % 3 : 0,
+      spun: typeof res?.spun === "number" ? res.spun : undefined,
       tok: Object.fromEntries(
         (c.tokens ?? []).map((t) => [t.id, typeof res?.tok?.[t.id] === "number" ? res.tok[t.id] : t.max]),
       ),

@@ -87,15 +87,21 @@ function grouped(c: Character, list: Ability[], row: (a: Ability) => Node): Node
   return out;
 }
 
+/** The player turned the wheel this round: it is set for their next turn, no drum until then. */
+const spunNow = (c: Character) => S.snap.turn.round > 0 && S.snap.res[c.id]?.spun === S.snap.turn.round;
+
 function turnWheel(c: Character) {
   const res = S.snap.res[c.id];
-  S.commit({ res: { [c.id]: { ...res, wheel: (wheelPos(c) + 1) % WHEEL.length } } });
+  const wheel = (wheelPos(c) + 1) % WHEEL.length;
+  if (c.skills.find((x) => x.id === pick.skill)?.wheel !== undefined) pick.skill = null;
+  S.commit({ res: { [c.id]: { ...res, wheel, spun: isGM() ? res.spun : S.snap.turn.round } } });
 }
 
 /** "Tambour des Esprits" with the three positions of the wheel, and a button to turn it. */
 function wheelHead(c: Character, group: string) {
   const pos = wheelPos(c);
-  const turn = S.canEdit(c.id) && el("button", { className: "wheel-turn", title: "Tourner la roue", textContent: "↻" });
+  const canTurn = isGM() || (S.me?.id === c.id && !spunNow(c));
+  const turn = S.canEdit(c.id) && el("button", { className: "wheel-turn", title: "Tourner la roue", textContent: "↻", disabled: !canTurn });
   if (turn) turn.addEventListener("click", () => turnWheel(c));
   return el(
     "div",
@@ -311,7 +317,8 @@ function abilityRow(c: Character, a: Ability, kind: "skill" | "bonus" | "react")
   const empty = (!!a.item && !(item && item.qty > 0)) || (!!a.token && !(S.snap.res[c.id].tok[a.token] > 0));
   const ready = readyOf(c);
   const choosing = kind !== "react" && picking(c);
-  const short = choosing && pick[kind as "skill" | "bonus"] !== a.id && psyShort(c, a, kind as "skill" | "bonus");
+  const short =
+    choosing && pick[kind as "skill" | "bonus"] !== a.id && (psyShort(c, a, kind as "skill" | "bonus") || (a.wheel !== undefined && spunNow(c)));
   const picked = choosing ? pick[kind as "skill" | "bonus"] === a.id : !!ready && (ready.skill === a.id || ready.bonus === a.id);
 
   const cooling = kind === "react" && Date.now() < cooldownUntil;
