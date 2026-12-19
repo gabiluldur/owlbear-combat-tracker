@@ -10,7 +10,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-export type IconName = "heart" | "psy" | "rage" | "bag" | "potion" | "nectar" | "sake" | "flute";
+export type IconName = "heart" | "psy" | "rage" | "bag" | "potion" | "nectar" | "sake" | "flute" | "shield";
 export function icon(name: IconName, className = "ico") {
   return el("img", { className, src: new URL(`icons/${name}.svg`, location.href).href, alt: "", draggable: false });
 }

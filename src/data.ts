@@ -14,6 +14,8 @@ export interface Ability {
   base?: boolean;
   /** Shown under a small heading, e.g. the item the action comes from ("Flûte"). */
   group?: string;
+  /** The group folds into one row that opens on click (Tambour des Esprits). */
+  fold?: boolean;
   /** Inventory item spent when the action is confirmed. */
   item?: string;
   /** Permanent token spent when the action is confirmed (Fiole, Flûte, Saké). */
@@ -92,7 +94,7 @@ export const CHARACTERS: Character[] = [
       { id: "crocus-regard-preste", name: "Regard Preste", cost: "PSY 5", note: "+d6" },
     ],
     bonus: [
-      { id: "crocus-fiole-nectar", name: "Fiole de Nectar", cost: "PSY 2", token: "nectar" },
+      { id: "crocus-fiole-nectar", name: "Fiole de Nectar", note: "+10 % DMG", cost: "PSY 2", token: "nectar" },
       { id: "crocus-sarbacane", name: "Sarbacane de Verre", item: "crocus-sarbacane" },
       { id: "crocus-clairon", name: "Clairon de Victoire" },
       { id: "crocus-rapiecage", name: "Rapiéçage" },
@@ -119,7 +121,12 @@ export const CHARACTERS: Character[] = [
     ],
     skills: [
       { id: "akane-serpe", name: "Serpe", base: true },
-      { id: "akane-tambour-esprits", name: "Tambour des Esprits", cost: "PSY dX" },
+      { id: "akane-tambour-feu", group: "Tambour des Esprits", fold: true, name: "Tambour de Feu", cost: "PSY dX" },
+      { id: "akane-tambour-air", group: "Tambour des Esprits", fold: true, name: "Tambour d'Air", cost: "PSY dX" },
+      { id: "akane-tambour-foudre", group: "Tambour des Esprits", fold: true, name: "Tambour de Foudre", cost: "PSY dX" },
+      { id: "akane-tambour-terre", group: "Tambour des Esprits", fold: true, name: "Tambour de Terre", cost: "PSY dX" },
+      { id: "akane-tambour-eau", group: "Tambour des Esprits", fold: true, name: "Tambour d'Eau", cost: "PSY dX" },
+      { id: "akane-tambour-ancestral", group: "Tambour des Esprits", fold: true, name: "Tambour Ancestral", cost: "PSY dX" },
       { id: "akane-larmes-vie", name: "Larmes de Vie", cost: "PSY FULL" },
       { id: "akane-priere", name: "Prière Spirituelle", note: "Si PSY sous 50 %" },
     ],
@@ -168,6 +175,7 @@ export const CHARACTERS: Character[] = [
       { id: "tilun-triolet", group: "Flûte", name: "Triolet Arcanique", note: "4d4 dégâts magiques · toute la flûte", token: "flute", tokenAll: true },
       { id: "tilun-arpiege", group: "Flûte", name: "Arpiège Détonant", note: "Piège · 2d10 (dégâts alliés) · 3 m", token: "flute" },
       { id: "tilun-analyser", name: "Analyser" },
+      { id: "tilun-canaliser", name: "Canaliser" },
     ],
     reactions: [
       { id: "tilun-controle-lames", name: "Contrôle des lames", note: "Perturbe un coup armé + 1 niv. de combat allié" },

@@ -16,6 +16,8 @@ export interface Resources {
   hp: number;
   psy: number;
   rage: number;
+  /** Shield points, absorbed before HP. */
+  sh: number;
   /** Permanent tokens left (Fiole, Flûte, Saké), by token id. */
   tok: Record<string, number>;
 }
@@ -132,6 +134,7 @@ function fromRecord(meta: Record<string, unknown>): Snapshot {
       hp: typeof res?.hp === "number" ? res.hp : c.hp,
       psy: typeof res?.psy === "number" ? res.psy : c.psy,
       rage: typeof res?.rage === "number" ? res.rage : 0,
+      sh: typeof res?.sh === "number" ? res.sh : 0,
       tok: Object.fromEntries(
         (c.tokens ?? []).map((t) => [t.id, typeof res?.tok?.[t.id] === "number" ? res.tok[t.id] : t.max]),
       ),

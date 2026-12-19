@@ -45,10 +45,29 @@ function setRes(c: Character, patch: Partial<Resources>) {
   s.commit({ res: { [c.id]: { ...s.snap.res[c.id], ...patch } } });
 }
 
-function bar(kind: "hp" | "psy", value: number, max: number) {
+const pct = (v: number, max: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
+
+/** Gauge; on HP, the shield slides over the bar in glowing blue. */
+function bar(kind: "hp" | "psy", value: number, max: number, shield = 0) {
   const fill = el("span", { className: "fill" });
-  fill.style.width = `${Math.max(0, Math.min(100, (value / max) * 100))}%`;
-  return el("span", { className: `bar ${kind}` }, fill);
+  fill.style.width = pct(value, max);
+  const sh = shield > 0 && el("span", { className: "shield" });
+  if (sh) sh.style.width = pct(shield, max);
+  return el("span", { className: `bar ${kind} ${sh ? "shielded" : ""}` }, fill, sh);
+}
+
+function shieldRow(c: Character) {
+  const value = s.snap.res[c.id].sh;
+  const edit = s.canEdit(c.id);
+  const set = (v: number) => setRes(c, { sh: Math.max(0, Math.min(99, v)) });
+  return el(
+    "div",
+    { className: "g-row sh-row" },
+    icon("shield", "ico xs"),
+    el("span", { className: "sh-val", textContent: `+${value}` }),
+    edit && btn("−", "−1", () => set(value - 1), "step"),
+    edit && btn("+", "+1", () => set(value + 1), "step"),
+  );
 }
 
 function gaugeRow(c: Character, kind: "hp" | "psy") {
@@ -82,10 +101,11 @@ function gaugeRow(c: Character, kind: "hp" | "psy") {
     "div",
     { className: "g-row" },
     icon(kind === "hp" ? "heart" : "psy", "ico xs"),
-    bar(kind, value, max),
+    bar(kind, value, max, kind === "hp" ? s.snap.res[c.id].sh : 0),
     val,
     edit && btn("−", "−1", () => set(value - 1), "step"),
     edit && btn("+", "+1", () => set(value + 1), "step"),
+    kind === "hp" && edit && !s.snap.res[c.id].sh && btn(icon("shield", "ico xs"), "", () => setRes(c, { sh: 1 }), "step sh-add"),
   );
 }
 
@@ -147,7 +167,7 @@ function group() {
         el(
           "span",
           { className: "grp-bars" },
-          el("span", { className: "grp-line" }, bar("hp", r.hp, c.hp), el("span", { className: "grp-num", textContent: `${r.hp}` })),
+          el("span", { className: "grp-line" }, bar("hp", r.hp, c.hp, r.sh), el("span", { className: "grp-num", textContent: `${r.hp}` })),
           el("span", { className: "grp-line" }, bar("psy", r.psy, c.psy), el("span", { className: "grp-num", textContent: `${r.psy}` })),
         ),
       );
@@ -321,6 +341,7 @@ function render() {
           "section",
           { className: "card gauges" },
           gaugeRow(c, "hp"),
+          s.snap.res[c.id].sh > 0 && shieldRow(c),
           gaugeRow(c, "psy"),
           !!c.rage && rageRow(c),
           ...(c.tokens ?? []).map((t) => tokenRow(c, t)),

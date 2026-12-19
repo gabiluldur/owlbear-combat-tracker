@@ -71,16 +71,48 @@ function picking(c: Character) {
 const items = (c: Character) => S.snap.inv[c.id] ?? [];
 const linkedIds = (c: Character) => new Set([...c.skills, ...c.bonus].map((a) => a.item).filter(Boolean));
 
-/** Rows with a small heading before each group of actions ("Flûte :"). */
-function grouped(list: Ability[], row: (a: Ability) => Node): Node[] {
+/** Folded groups the user opened (Tambour des Esprits). */
+const openFolds = new Set<string>();
+
+/** Rows with a small heading before each group of actions ("Flûte :"); folding groups become one row that opens. */
+function grouped(c: Character, list: Ability[], row: (a: Ability) => Node): Node[] {
   const out: Node[] = [];
   let last: string | undefined;
   for (const a of list) {
-    if (a.group && a.group !== last) out.push(el("div", { className: "group-label", textContent: `${a.group} :` }));
+    if (a.group && a.group !== last) {
+      if (a.fold) out.push(foldRow(c, a.group, list.filter((x) => x.group === a.group)));
+      else out.push(el("div", { className: "group-label", textContent: `${a.group} :` }));
+    }
     last = a.group;
-    out.push(row(a));
+    if (!a.fold) out.push(row(a));
+    else if (openFolds.has(`${c.id}/${a.group}`)) out.push(el("div", { className: "fold-item" }, row(a)));
   }
   return out;
+}
+
+function foldRow(c: Character, group: string, members: Ability[]) {
+  const k = `${c.id}/${group}`;
+  const ready = readyOf(c);
+  const chosen = members.find((m) => pick.skill === m.id || pick.bonus === m.id || ready?.skill === m.id || ready?.bonus === m.id);
+  const open = openFolds.has(k);
+  const b = el(
+    "button",
+    { className: `ability clickable fold ${open ? "open" : ""} ${chosen && !open ? "picked" : ""}` },
+    el("span", { className: "fold-arrow", textContent: open ? "▾" : "▸" }),
+    el(
+      "span",
+      { className: "ability-main" },
+      el("span", { className: "ability-name", textContent: group }),
+      chosen && !open && el("span", { className: "ability-note", textContent: chosen.name }),
+    ),
+    el("span", { className: "ability-tags" }, members[0].cost && el("span", { className: "pill cost", textContent: members[0].cost })),
+  );
+  b.addEventListener("click", () => {
+    if (open) openFolds.delete(k);
+    else openFolds.add(k);
+    render();
+  });
+  return b;
 }
 /** Usable items not already behind an action of their own (Fiole, Flûte...). */
 const freeItems = (c: Character) => items(c).filter((i) => usable(i) && !linkedIds(c).has(i.id));
@@ -433,8 +465,8 @@ function sheet(c: Character) {
       mine && !readyOf(c) && el("span", { className: "tag you", textContent: "C'est ton tour !" }),
       readyOf(c) && el("span", { className: "tag ok", textContent: "Prêt ✓" }),
     ),
-    section("Compétences", "sec-skill", ...grouped(c.skills, (a) => abilityRow(c, a, "skill"))),
-    section("Actions bonus", "sec-bonus", ...grouped(c.bonus, (a) => abilityRow(c, a, "bonus")), inventoryRow(c)),
+    section("Compétences", "sec-skill", ...grouped(c, c.skills, (a) => abilityRow(c, a, "skill"))),
+    section("Actions bonus", "sec-bonus", ...grouped(c, c.bonus, (a) => abilityRow(c, a, "bonus")), inventoryRow(c)),
     damage(c),
   );
 }
