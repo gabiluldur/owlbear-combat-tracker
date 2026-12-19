@@ -18,6 +18,8 @@ export interface Resources {
   rage: number;
   /** Shield points, absorbed before HP. */
   sh: number;
+  /** Drum wheel position (Akane), 0–2. */
+  wheel: number;
   /** Permanent tokens left (Fiole, Flûte, Saké), by token id. */
   tok: Record<string, number>;
 }
@@ -135,6 +137,7 @@ function fromRecord(meta: Record<string, unknown>): Snapshot {
       psy: typeof res?.psy === "number" ? res.psy : c.psy,
       rage: typeof res?.rage === "number" ? res.rage : 0,
       sh: typeof res?.sh === "number" ? res.sh : 0,
+      wheel: typeof res?.wheel === "number" ? res.wheel % 3 : 0,
       tok: Object.fromEntries(
         (c.tokens ?? []).map((t) => [t.id, typeof res?.tok?.[t.id] === "number" ? res.tok[t.id] : t.max]),
       ),

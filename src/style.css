@@ -849,7 +849,38 @@ body.notes-body #app { display: block; height: auto; }
 .sh-add:hover { opacity: 1; }
 .sh-add .ico { width: 13px; height: 13px; }
 
-/* Folding group (Tambour des Esprits) */
-.fold-arrow { flex: none; width: 8px; height: 8px; margin: 0 6px 0 4px; border-right: 2px solid var(--sec); border-bottom: 2px solid var(--sec); transform: rotate(-45deg); transition: transform 0.15s; font-size: 0; }
-.fold.open .fold-arrow { transform: rotate(45deg); }
-.fold-item { padding-left: 14px; }
+/* Akane's drum wheel */
+.wheel-head { display: flex; align-items: center; gap: 6px; }
+.wheel { display: flex; gap: 3px; margin-left: auto; }
+.wheel-slot { padding: 1px 5px; border-radius: 999px; font-size: 10px; letter-spacing: -1px; opacity: 0.35; filter: grayscale(0.7); transition: all 0.2s; }
+.wheel-slot.on { opacity: 1; filter: none; background: linear-gradient(90deg, rgba(232, 169, 61, 0.28), rgba(232, 169, 61, 0.08)); }
+.wheel-turn {
+  flex: none; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; transition: transform 0.3s;
+}
+.wheel-turn:hover { background: rgba(255, 255, 255, 0.15); transform: rotate(120deg); }
+
+/* Animated spirit on each drum */
+.el-orb { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; margin-right: 2px; }
+.el-emo { font-size: 14px; line-height: 1; display: block; }
+.el-feu { background: radial-gradient(circle, rgba(255, 120, 40, 0.45), transparent 70%); animation: orb 1.6s ease-in-out infinite; }
+.el-feu .el-emo { animation: flicker 0.9s ease-in-out infinite; }
+.el-air { background: radial-gradient(circle, rgba(170, 230, 255, 0.35), transparent 70%); }
+.el-air .el-emo { animation: sway 2.4s ease-in-out infinite; }
+.el-terre { background: radial-gradient(circle, rgba(180, 130, 80, 0.4), transparent 70%); }
+.el-terre .el-emo { animation: quakeEl 2.8s ease-in-out infinite; }
+.el-eau { background: radial-gradient(circle, rgba(60, 150, 255, 0.4), transparent 70%); }
+.el-eau .el-emo { animation: bob 2s ease-in-out infinite; }
+.el-foudre { background: radial-gradient(circle, rgba(255, 230, 80, 0.4), transparent 70%); animation: zap 2.6s steps(1) infinite; }
+.el-foudre .el-emo { animation: zapEmo 2.6s ease-out infinite; }
+.el-ancestral { background: radial-gradient(circle, rgba(120, 255, 210, 0.35), transparent 70%); animation: orb 3s ease-in-out infinite; }
+.el-ancestral .el-emo { animation: float 3s ease-in-out infinite; }
+@keyframes orb { 50% { transform: scale(1.15); } }
+@keyframes flicker { 0%, 100% { transform: scale(1) translateY(0); filter: drop-shadow(0 0 2px #ff7a2f); } 50% { transform: scale(1.12) translateY(-1px); filter: drop-shadow(0 0 6px #ffb347); } }
+@keyframes sway { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
+@keyframes quakeEl { 0%, 80%, 100% { transform: translateX(0); } 84% { transform: translateX(-1.5px); } 88% { transform: translateX(1.5px); } 92% { transform: translateX(-1px); } 96% { transform: translateX(1px); } }
+@keyframes bob { 0%, 100% { transform: translateY(1.5px); } 50% { transform: translateY(-1.5px); } }
+@keyframes zap { 0%, 100% { filter: none; } 86% { filter: brightness(2.2); } 90% { filter: none; } 94% { filter: brightness(1.8); } }
+@keyframes zapEmo { 0%, 84%, 100% { transform: scale(1); filter: none; } 88% { transform: scale(1.25); filter: drop-shadow(0 0 6px #ffe95a); } 94% { transform: scale(1.1); filter: drop-shadow(0 0 4px #ffe95a); } }
+@keyframes float { 0%, 100% { transform: translateY(1px); filter: drop-shadow(0 0 2px #7dffd2); } 50% { transform: translateY(-2px); filter: drop-shadow(0 0 6px #b5fff0); } }
+@media (prefers-reduced-motion: reduce) { .el-orb, .el-emo { animation: none !important; } }

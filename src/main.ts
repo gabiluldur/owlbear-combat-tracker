@@ -1,6 +1,6 @@
 import "./style.css";
 import OBR from "@owlbear-rodeo/sdk";
-import { CHARACTERS, psyCost, type Ability, type Character, type Item } from "./data";
+import { CHARACTERS, ELEMENT_EMOJI, WHEEL, psyCost, type Ability, type Character, type Item } from "./data";
 import { linkedItem, spent, spentToken, usable } from "./inventory";
 import { ENEMY_REACT_CHANNEL, openGm, openNotes, openSheet, openTracker } from "./popovers";
 import { startSession, type Session } from "./session";
@@ -71,48 +71,43 @@ function picking(c: Character) {
 const items = (c: Character) => S.snap.inv[c.id] ?? [];
 const linkedIds = (c: Character) => new Set([...c.skills, ...c.bonus].map((a) => a.item).filter(Boolean));
 
-/** Folded groups the user opened (Tambour des Esprits). */
-const openFolds = new Set<string>();
+const wheelPos = (c: Character) => S.snap.res[c.id]?.wheel ?? 0;
 
-/** Rows with a small heading before each group of actions ("Flûte :"); folding groups become one row that opens. */
+/** Rows with a small heading before each group of actions ("Flûte :"); the drum wheel only offers its current pair. */
 function grouped(c: Character, list: Ability[], row: (a: Ability) => Node): Node[] {
   const out: Node[] = [];
   let last: string | undefined;
   for (const a of list) {
     if (a.group && a.group !== last) {
-      if (a.fold) out.push(foldRow(c, a.group, list.filter((x) => x.group === a.group)));
-      else out.push(el("div", { className: "group-label", textContent: `${a.group} :` }));
+      out.push(a.wheel !== undefined ? wheelHead(c, a.group) : el("div", { className: "group-label", textContent: `${a.group} :` }));
     }
     last = a.group;
-    if (!a.fold) out.push(row(a));
-    else if (openFolds.has(`${c.id}/${a.group}`)) out.push(el("div", { className: "fold-item" }, row(a)));
+    if (a.wheel === undefined || a.wheel === wheelPos(c)) out.push(row(a));
   }
   return out;
 }
 
-function foldRow(c: Character, group: string, members: Ability[]) {
-  const k = `${c.id}/${group}`;
-  const ready = readyOf(c);
-  const chosen = members.find((m) => pick.skill === m.id || pick.bonus === m.id || ready?.skill === m.id || ready?.bonus === m.id);
-  const open = openFolds.has(k);
-  const b = el(
-    "button",
-    { className: `ability clickable fold ${open ? "open" : ""} ${chosen && !open ? "picked" : ""}` },
-    el("span", { className: "fold-arrow", textContent: open ? "▾" : "▸" }),
+function turnWheel(c: Character) {
+  const res = S.snap.res[c.id];
+  S.commit({ res: { [c.id]: { ...res, wheel: (wheelPos(c) + 1) % WHEEL.length } } });
+}
+
+/** "Tambour des Esprits" with the three positions of the wheel, and a button to turn it. */
+function wheelHead(c: Character, group: string) {
+  const pos = wheelPos(c);
+  const turn = S.canEdit(c.id) && el("button", { className: "wheel-turn", title: "Tourner la roue", textContent: "↻" });
+  if (turn) turn.addEventListener("click", () => turnWheel(c));
+  return el(
+    "div",
+    { className: "group-label wheel-head" },
+    el("span", { textContent: `${group} :` }),
     el(
       "span",
-      { className: "ability-main" },
-      el("span", { className: "ability-name", textContent: group }),
-      chosen && !open && el("span", { className: "ability-note", textContent: chosen.name }),
+      { className: "wheel" },
+      ...WHEEL.map((pair, i) => el("span", { className: `wheel-slot ${i === pos ? "on" : ""}`, textContent: pair.map((e) => ELEMENT_EMOJI[e]).join("") })),
     ),
-    el("span", { className: "ability-tags" }, members[0].cost && el("span", { className: "pill cost", textContent: members[0].cost })),
+    turn,
   );
-  b.addEventListener("click", () => {
-    if (open) openFolds.delete(k);
-    else openFolds.add(k);
-    render();
-  });
-  return b;
 }
 /** Usable items not already behind an action of their own (Fiole, Flûte...). */
 const freeItems = (c: Character) => items(c).filter((i) => usable(i) && !linkedIds(c).has(i.id));
@@ -150,7 +145,9 @@ function spendPsy() {
     const { spend } = psyCost([...c.skills, ...c.bonus].find((a) => a.id === id));
     psy = spend === "all" ? 0 : Math.max(0, psy - spend);
   }
-  if (psy !== res.psy) S.commit({ res: { [c.id]: { ...res, psy } } });
+  const drum = c.skills.find((a) => a.id === r.skill)?.wheel !== undefined;
+  const wheel = drum ? (res.wheel + 1) % WHEEL.length : res.wheel;
+  if (psy !== res.psy || wheel !== res.wheel) S.commit({ res: { [c.id]: { ...res, psy, wheel } } });
 }
 
 /** PSY left for this action once the other pick (skill or bonus) is paid. */
@@ -331,6 +328,7 @@ function abilityRow(c: Character, a: Ability, kind: "skill" | "bonus" | "react")
       className: `ability ${a.once ? "once" : ""} ${used ? "used" : ""} ${empty || short ? "no-item" : ""} ${onClick ? "clickable" : ""} ${picked ? "picked" : ""} ${choosing ? "radio" : ""} ${flash ? "fired" : ""} ${cooling && S.me?.id === c.id ? "cooling" : ""}`,
     },
     showCheck && el("span", { className: "check", textContent: choosing ? (picked ? "●" : "") : used ? "✓" : "" }),
+    a.element && el("span", { className: `el-orb el-${a.element}` }, el("span", { className: "el-emo", textContent: ELEMENT_EMOJI[a.element] })),
     el(
       "span",
       { className: "ability-main" },

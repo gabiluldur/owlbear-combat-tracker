@@ -14,8 +14,10 @@ export interface Ability {
   base?: boolean;
   /** Shown under a small heading, e.g. the item the action comes from ("Flûte"). */
   group?: string;
-  /** The group folds into one row that opens on click (Tambour des Esprits). */
-  fold?: boolean;
+  /** Position on Akane's drum wheel (0–2): only the drums of the current position are offered. */
+  wheel?: number;
+  /** Spirit element, shown with its animated emoji. */
+  element?: Element;
   /** Inventory item spent when the action is confirmed. */
   item?: string;
   /** Permanent token spent when the action is confirmed (Fiole, Flûte, Saké). */
@@ -23,6 +25,11 @@ export interface Ability {
   /** Empties the token instead of spending one. */
   tokenAll?: boolean;
 }
+
+export type Element = "air" | "terre" | "feu" | "eau" | "foudre" | "ancestral";
+export const ELEMENT_EMOJI: Record<Element, string> = { air: "🌪️", terre: "🪨", feu: "🔥", eau: "🌊", foudre: "⚡", ancestral: "🪶" };
+/** Akane's wheel: one pair of spirits per position. */
+export const WHEEL: [Element, Element][] = [["air", "terre"], ["feu", "eau"], ["foudre", "ancestral"]];
 
 export type ItemKind = "objet" | "conso" | "recharge";
 
@@ -121,12 +128,12 @@ export const CHARACTERS: Character[] = [
     ],
     skills: [
       { id: "akane-serpe", name: "Serpe", base: true },
-      { id: "akane-tambour-feu", group: "Tambour des Esprits", fold: true, name: "Tambour de Feu", cost: "PSY dX" },
-      { id: "akane-tambour-air", group: "Tambour des Esprits", fold: true, name: "Tambour d'Air", cost: "PSY dX" },
-      { id: "akane-tambour-foudre", group: "Tambour des Esprits", fold: true, name: "Tambour de Foudre", cost: "PSY dX" },
-      { id: "akane-tambour-terre", group: "Tambour des Esprits", fold: true, name: "Tambour de Terre", cost: "PSY dX" },
-      { id: "akane-tambour-eau", group: "Tambour des Esprits", fold: true, name: "Tambour d'Eau", cost: "PSY dX" },
-      { id: "akane-tambour-ancestral", group: "Tambour des Esprits", fold: true, name: "Tambour Ancestral", cost: "PSY dX" },
+      { id: "akane-tambour-air", group: "Tambour des Esprits", wheel: 0, element: "air", name: "Tambour d'Air", cost: "0 / 4 / 8 / 10" },
+      { id: "akane-tambour-terre", group: "Tambour des Esprits", wheel: 0, element: "terre", name: "Tambour de Terre", cost: "0 / 4 / 8 / 10" },
+      { id: "akane-tambour-feu", group: "Tambour des Esprits", wheel: 1, element: "feu", name: "Tambour de Feu", cost: "0 / 4 / 8 / 10" },
+      { id: "akane-tambour-eau", group: "Tambour des Esprits", wheel: 1, element: "eau", name: "Tambour d'Eau", cost: "0 / 4 / 8 / 10" },
+      { id: "akane-tambour-foudre", group: "Tambour des Esprits", wheel: 2, element: "foudre", name: "Tambour de Foudre", cost: "0 / 4 / 8 / 10" },
+      { id: "akane-tambour-ancestral", group: "Tambour des Esprits", wheel: 2, element: "ancestral", name: "Tambour Ancestral", cost: "0 / 4 / 8 / 10" },
       { id: "akane-larmes-vie", name: "Larmes de Vie", cost: "PSY FULL" },
       { id: "akane-priere", name: "Prière Spirituelle", note: "Si PSY sous 50 %" },
     ],
@@ -137,13 +144,12 @@ export const CHARACTERS: Character[] = [
     reactions: [{ id: "akane-emotion-positive", name: "Réaction émotion positive", note: "Soin 2 PV à un allié proche" }],
     damage: {
       base: "2",
-      bonus: "d8 PSY",
-      bonusNote: "2 PSY = +1 palier",
+      bonus: "2 × palier + 1d4",
       tiers: [
-        ["1-2", "1d4"],
-        ["3-4", "1d8"],
-        ["5-6", "1d12"],
-        ["7-8", "1d20"],
+        ["P1 · 0", "2 + 1d4"],
+        ["P2 · 4", "4 + 1d4"],
+        ["P3 · 8", "6 + 1d4"],
+        ["P4 · 10", "8 + 1d4"],
       ],
     },
   },
