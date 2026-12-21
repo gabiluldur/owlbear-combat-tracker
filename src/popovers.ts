@@ -44,31 +44,107 @@ export function getCorner(): Corner {
   return c && CORNERS.includes(c) ? c : "br";
 }
 
-/** Opens (or moves) the tracker in a screen corner; it stays open while playing. */
-export async function openTracker(corner: Corner = getCorner(), height = 420) {
-  localStorage.setItem("tpt-ui/corner", corner);
+export const DRAG_ID = `${NS}/drag`;
+export const DRAG_CHANNEL = `${NS}/drag`;
+export interface DragBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** Where the tracker was dropped, measured from the nearest screen edges so it survives a resize. */
+interface FreePos {
+  right: boolean;
+  bottom: boolean;
+  dx: number;
+  dy: number;
+}
+const POS = "tpt-ui/pos";
+
+function freePos(): FreePos | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(POS) ?? "null") as FreePos | null;
+    return p && Number.isFinite(p.dx) && Number.isFinite(p.dy) ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+function trackerPos(): FreePos {
+  const corner = getCorner();
+  return freePos() ?? { right: corner !== "bl", bottom: corner !== "tr", dx: corner === "bl" ? 64 : 12, dy: corner === "tr" ? 64 : 12 };
+}
+
+const clamp = (v: number, max: number) => Math.max(0, Math.min(Math.max(0, max), v));
+
+/** The tracker's current rectangle on screen. */
+export async function trackerBox(height: number): Promise<DragBox & { w: number; h: number }> {
+  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  const p = trackerPos();
+  const dx = clamp(p.dx, w - TRACKER_WIDTH);
+  const dy = clamp(p.dy, h - height);
+  return { left: p.right ? w - dx - TRACKER_WIDTH : dx, top: p.bottom ? h - dy - height : dy, width: TRACKER_WIDTH, height, w, h };
+}
+
+/** Drops the tracker at this place and remembers it. */
+export async function dropTracker(b: DragBox & { w: number; h: number }) {
+  const left = clamp(b.left, b.w - b.width);
+  const top = clamp(b.top, b.h - b.height);
+  const right = left + b.width / 2 > b.w / 2;
+  const bottom = top + b.height / 2 > b.h / 2;
+  const pos: FreePos = { right, bottom, dx: right ? b.w - left - b.width : left, dy: bottom ? b.h - top - b.height : top };
+  localStorage.setItem(POS, JSON.stringify(pos));
+  await openTracker(undefined, b.height);
+}
+
+export async function openDrag(b: DragBox) {
+  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  await OBR.popover.open({
+    id: DRAG_ID,
+    url: page(`drag.html?x=${b.left}&y=${b.top}&w=${b.width}&h=${b.height}`),
+    width: w,
+    height: h,
+    anchorReference: "POSITION",
+    anchorPosition: { left: 0, top: 0 },
+    anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    hidePaper: true,
+    disableClickAway: true,
+    marginThreshold: 0,
+  });
+}
+
+/** Opens the tracker where it was left; giving a corner snaps it there. It stays open while playing. */
+export async function openTracker(corner?: Corner, height = 420) {
+  if (corner) {
+    localStorage.setItem("tpt-ui/corner", corner);
+    localStorage.removeItem(POS);
+  }
   if (!OBR.isAvailable) {
     window.open(page("tracker.html" + location.search), "tracker");
     return;
   }
-  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
-  const right = corner !== "bl";
-  const bottom = corner !== "tr";
+  const { w, h } = await trackerBox(height);
+  const p = trackerPos();
   const origin = {
-    horizontal: right ? ("RIGHT" as const) : ("LEFT" as const),
-    vertical: bottom ? ("BOTTOM" as const) : ("TOP" as const),
+    horizontal: p.right ? ("RIGHT" as const) : ("LEFT" as const),
+    vertical: p.bottom ? ("BOTTOM" as const) : ("TOP" as const),
   };
+  const dx = clamp(p.dx, w - TRACKER_WIDTH);
+  const dy = clamp(p.dy, h - height);
   await OBR.popover.open({
     id: TRACKER_ID,
     url: page("tracker.html"),
     width: TRACKER_WIDTH,
     height,
     anchorReference: "POSITION",
-    anchorPosition: { left: right ? w - 12 : 64, top: bottom ? h - 12 : 64 },
+    anchorPosition: { left: p.right ? w - dx : dx, top: p.bottom ? h - dy : dy },
     anchorOrigin: origin,
     transformOrigin: origin,
     disableClickAway: true,
     hidePaper: true,
+    marginThreshold: 0,
   });
 }
 

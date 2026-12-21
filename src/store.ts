@@ -38,6 +38,10 @@ export interface Ready {
   skill: string;
   /** Ability id, or "item:<itemId>" for something taken from the inventory. */
   bonus: string | null;
+  /** What confirming cost, given back if the GM returns to this turn. */
+  spent?: { used: string[]; tok: Record<string, number>; items: Item[] };
+  /** Set once the GM validated the turn: PSY paid, and the wheel position before a drum. */
+  paid?: { psy: number; wheel?: number };
 }
 
 export interface Check {

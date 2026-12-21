@@ -886,3 +886,12 @@ body.notes-body #app { display: block; height: auto; }
 @keyframes float { 0%, 100% { transform: translateY(1px); filter: drop-shadow(0 0 2px #7dffd2); } 50% { transform: translateY(-2px); filter: drop-shadow(0 0 6px #b5fff0); } }
 @media (prefers-reduced-motion: reduce) { .el-orb, .el-emo { animation: none !important; } }
 .t-live { min-height: 46px; font-variant-numeric: tabular-nums; }
+button.chip { padding: 0; font-family: inherit; }
+.chip.jump { cursor: pointer; transition: filter 0.15s, opacity 0.15s; }
+.chip.jump:hover { opacity: 1; filter: brightness(1.35); }
+
+/* Tracker: grab the edges to move it */
+html:has(body.tracker-page), .tracker-page, .tracker-page .panel, .tracker-page .t-head, .tracker-page .t-title { cursor: grab; touch-action: none; }
+.tracker-page .card { cursor: default; }
+.tracker-page.dragging, .tracker-page.dragging * { cursor: grabbing !important; }
+.tracker-page.dragging .panel { opacity: 0.35; }

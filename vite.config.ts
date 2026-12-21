@@ -23,6 +23,7 @@ export default defineConfig({
         notes: "notes.html",
         timer: "timer.html",
         vote: "vote.html",
+        drag: "drag.html",
       },
       output: {
         entryFileNames: `${dir}/[name]-[hash].js`,

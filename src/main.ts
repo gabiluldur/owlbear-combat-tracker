@@ -144,7 +144,7 @@ function next() {
 function spendPsy() {
   const c = CHARACTERS.find((x) => x.id === S.snap.turn.activeId);
   const r = c && readyOf(c);
-  if (!c || !r) return;
+  if (!c || !r || r.paid) return;
   const res = S.snap.res[c.id];
   let psy = res.psy;
   for (const id of [r.skill, r.bonus]) {
@@ -153,7 +153,44 @@ function spendPsy() {
   }
   const drum = c.skills.find((a) => a.id === r.skill)?.wheel !== undefined;
   const wheel = drum ? (res.wheel + 1) % WHEEL.length : res.wheel;
-  if (psy !== res.psy || wheel !== res.wheel) S.commit({ res: { [c.id]: { ...res, psy, wheel } } });
+  S.commit({
+    res: { [c.id]: { ...res, psy, wheel } },
+    ready: { [c.id]: { ...r, paid: { psy: res.psy - psy, ...(drum ? { wheel: res.wheel } : {}) } } },
+  });
+}
+
+/** The GM jumps to a player's turn in this round; if it was already played, its costs are given back. */
+function goToTurn(c: Character) {
+  const t = S.snap.turn;
+  if (t.round === 0 || (t.phase === "allies" && t.activeId === c.id)) return;
+  const list = order();
+  if (t.phase === "allies" && list.indexOf(c) > list.findIndex((x) => x.id === t.activeId)) spendPsy();
+  const patch: Patch = { turn: { ...t, phase: "allies", activeId: c.id }, ready: { [c.id]: null } };
+  const r = S.snap.ready[c.id];
+  if (r?.round === t.round) {
+    const res = { ...S.snap.res[c.id], tok: { ...S.snap.res[c.id].tok } };
+    if (r.paid) {
+      res.psy = Math.min(c.psy, res.psy + r.paid.psy);
+      if (r.paid.wheel !== undefined) {
+        res.wheel = r.paid.wheel;
+        res.spun = undefined;
+      }
+    }
+    if (r.spent) {
+      for (const tk of c.tokens ?? []) res.tok[tk.id] = Math.min(tk.max, (res.tok[tk.id] ?? 0) + (r.spent.tok[tk.id] ?? 0));
+      const inv = items(c).map((i) => ({ ...i }));
+      for (const one of r.spent.items) {
+        const have = inv.find((i) => i.id === one.id);
+        if (have) have.qty = Math.min(have.max, have.qty + 1);
+        else inv.push({ ...one, qty: 1 });
+      }
+      patch.inv = { [c.id]: inv };
+      const back = r.spent.used;
+      patch.used = { [c.id]: (S.snap.used[c.id] ?? []).filter((id) => !back.includes(id)) };
+    }
+    patch.res = { [c.id]: res };
+  }
+  S.commit(patch);
 }
 
 /** PSY left for this action once the other pick (skill or bonus) is paid. */
@@ -246,11 +283,18 @@ function confirmTurn(c: Character) {
     if (a.token) tok = spentToken(tok, a.token, a.tokenAll);
   }
   if (pick.bonus?.startsWith("item:")) inv = spent(inv, pick.bonus.slice(5));
+  const before = S.snap.res[c.id].tok;
+  const itemIds = [...chosen.map((a) => a.item), pick.bonus?.startsWith("item:") ? pick.bonus.slice(5) : undefined];
+  const cost = {
+    used: newUsed.filter((id) => !used.includes(id)),
+    tok: Object.fromEntries(Object.keys(before).map((id) => [id, before[id] - (tok[id] ?? 0)]).filter(([, n]) => (n as number) > 0)),
+    items: itemIds.flatMap((id) => items(c).filter((i) => i.id === id && i.qty > 0)),
+  };
   const patch: Patch = {
     used: { [c.id]: newUsed },
     inv: { [c.id]: inv },
     res: { [c.id]: { ...S.snap.res[c.id], tok } },
-    ready: { [c.id]: { round: S.snap.turn.round, skill: pick.skill, bonus: pick.bonus } },
+    ready: { [c.id]: { round: S.snap.turn.round, skill: pick.skill, bonus: pick.bonus, spent: cost } },
   };
   S.commit(patch);
 }
@@ -292,7 +336,10 @@ function orderBar() {
     else if (t.phase === "enemies" || (activeIdx !== -1 && i < activeIdx)) state = "done";
     else if (i === activeIdx) state = readyOf(c) ? "now ready" : "now";
     if (i > 0) nodes.push(el("span", { className: "arrow", textContent: "›" }));
-    nodes.push(el("span", { className: `chip ${state} ${S.me?.id === c.id ? "mine" : ""}`, textContent: initial(c), title: c.name }));
+    const jump = isGM() && t.round > 0;
+    const chip = el(jump ? "button" : "span", { className: `chip ${state} ${S.me?.id === c.id ? "mine" : ""} ${jump ? "jump" : ""}`, textContent: initial(c), title: c.name });
+    if (jump) chip.addEventListener("click", () => goToTurn(c));
+    nodes.push(chip);
   });
   nodes.push(el("span", { className: "arrow", textContent: "›" }));
   nodes.push(

@@ -2,7 +2,7 @@ import "./style.css";
 import OBR from "@owlbear-rodeo/sdk";
 import { CHARACTERS, type Character, type Item, type ItemKind } from "./data";
 import { addItem, NAME_MAX, refillItem, removeItem, useItem } from "./inventory";
-import { ENEMY_REACT_CHANNEL, getCorner, nextCorner, openGm, openNotes, openSheet, openTracker, TRACKER_ID } from "./popovers";
+import { DRAG_CHANNEL, DRAG_ID, dropTracker, ENEMY_REACT_CHANNEL, getCorner, openDrag, trackerBox, nextCorner, openGm, openNotes, openSheet, openTracker, TRACKER_ID } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Resources } from "./store";
 import { confirmButton, el, icon, actionSoundsFor, playEnemyReact, playReact, turnSoundFor, unlockAudio, type IconName } from "./ui";
@@ -358,6 +358,61 @@ function fit() {
   requestAnimationFrame(() => {
     const h = Math.ceil((app.firstElementChild as HTMLElement).getBoundingClientRect().height) + 16;
     OBR.popover.setHeight(TRACKER_ID, h).catch(() => {});
+  });
+}
+
+/* ---------- drag by the edges ---------- */
+
+/** Grab the border, the gaps or the title bar; buttons and gauges keep their own clicks. */
+const grabbable = (t: EventTarget | null) => t instanceof HTMLElement && (t.matches("html, body, #app, .panel, .t-head, .t-title"));
+
+if (OBR.isAvailable) {
+  const root = document.documentElement;
+  root.addEventListener("pointerdown", async (e) => {
+    if (e.button !== 0 || !grabbable(e.target)) return;
+    e.preventDefault();
+    root.setPointerCapture(e.pointerId);
+    const from = { x: e.screenX, y: e.screenY };
+    let to = from;
+    let moved = false;
+    let ended = false;
+    let sentAt = 0;
+    let layer: Promise<void> | undefined;
+    const box = trackerBox(innerHeight);
+    const at = async () => {
+      const b = await box;
+      return { ...b, left: b.left + to.x - from.x, top: b.top + to.y - from.y };
+    };
+    const move = async (m: PointerEvent) => {
+      to = { x: m.screenX, y: m.screenY };
+      if (!moved && Math.hypot(to.x - from.x, to.y - from.y) < 5) return;
+      if (!moved) {
+        moved = true;
+        document.body.classList.add("dragging");
+        const b = await at();
+        if (!ended) layer = openDrag(b);
+        return;
+      }
+      if (Date.now() - sentAt < 40) return;
+      sentAt = Date.now();
+      OBR.broadcast.sendMessage(DRAG_CHANNEL, await at(), { destination: "LOCAL" }).catch(() => {});
+    };
+    const end = async () => {
+      if (ended) return;
+      ended = true;
+      root.removeEventListener("pointermove", move);
+      root.removeEventListener("pointerup", end);
+      root.removeEventListener("lostpointercapture", end);
+      if (!moved) return;
+      document.body.classList.remove("dragging");
+      const b = await at();
+      await layer?.catch(() => {});
+      await OBR.popover.close(DRAG_ID).catch(() => {});
+      await dropTracker(b);
+    };
+    root.addEventListener("pointermove", move);
+    root.addEventListener("pointerup", end);
+    root.addEventListener("lostpointercapture", end);
   });
 }
 

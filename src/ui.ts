@@ -126,6 +126,7 @@ function loadSound(path: string) {
 }
 
 export function unlockAudio() {
+  ctx().resume().catch(() => {}); // starts right away where the browser allows it
   const unlock = () => {
     const c = ctx();
     if (c.state !== "running") c.resume();
@@ -167,6 +168,8 @@ export function playTurnSound() {
 
 /** Only one window of this browser plays a given sound event. */
 function claim(key: string) {
+  // A window the browser still keeps silent must not take the sound from one that can play it.
+  if (ctx().state !== "running") return false;
   const [k, at] = (localStorage.getItem("tpt-ui/sfx") ?? "|0").split("|");
   if (k === key && Date.now() - Number(at) < 3000) return false;
   localStorage.setItem("tpt-ui/sfx", `${key}|${Date.now()}`);
