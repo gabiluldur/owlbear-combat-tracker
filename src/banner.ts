@@ -39,8 +39,18 @@ app.querySelector("small")!.textContent = react ? (params.get("n") ?? "") : enem
 strong.textContent = react ? "Réaction Ennemi Déclenchée" : enemy ? "Ennemi" : (params.get("n") ?? "");
 if (react) strong.classList.add("long");
 
+const vote = params.get("vote");
+if (vote) {
+  app.classList.add("vote", `vote-${vote}`);
+  strong.textContent = vote === "yes" ? "Oui" : vote === "no" ? "Non" : "Égalité";
+  const q = document.createElement("p");
+  q.textContent = params.get("n") ?? "";
+  app.querySelector("small")!.replaceWith(q);
+}
+
+const stay = vote ? 4200 : 2900;
 const close = () => (OBR.isAvailable ? OBR.popover.close(BANNER_ID) : undefined);
-setTimeout(() => app.classList.add("out"), 2900);
-setTimeout(close, 3500);
+setTimeout(() => app.classList.add("out"), stay);
+setTimeout(close, stay + 600);
 app.addEventListener("click", close);
 if (OBR.isAvailable) OBR.onReady(() => {});

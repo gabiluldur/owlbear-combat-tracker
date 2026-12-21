@@ -1,7 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { DRAG_CHANNEL, DRAG_ID, type DragBox } from "./popovers";
 
-// Full-screen layer shown only while the tracker is dragged: a shape follows the mouse.
+// Full-screen layer shown only while a window is dragged: a shape follows the mouse.
 const ghost = document.getElementById("ghost")!;
 const close = () => OBR.popover.close(DRAG_ID);
 let idle: number | undefined;

@@ -97,3 +97,27 @@ strong {
 }
 .react small { letter-spacing: 5px; }
 strong.long { font-size: 38px; letter-spacing: 2px; max-width: 70vw; text-align: center; line-height: 1.1; }
+
+/* ---------- vote result: green yes, red no, gold tie ---------- */
+.vote .band { height: auto; min-height: 170px; padding: 24px 0; }
+.vote .words { max-width: min(720px, 60vw); }
+.vote p {
+  margin: 0;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  animation: rise 0.5s 0.35s ease-out forwards;
+}
+.vote-yes .band { background: linear-gradient(90deg, rgba(4, 20, 11, 0) 0%, rgba(6, 30, 17, 0.93) 14%, rgba(10, 52, 29, 0.97) 50%, rgba(6, 30, 17, 0.93) 86%, rgba(4, 20, 11, 0) 100%); }
+.vote-yes .band::before, .vote-yes .band::after { background: linear-gradient(90deg, transparent, #1d8f52 15%, #8affc0 50%, #1d8f52 85%, transparent); box-shadow: 0 0 12px rgba(70, 255, 150, 0.6); }
+.vote-yes strong { background-image: linear-gradient(180deg, #e6fff1 0%, #5fe39b 45%, #17874a 78%, #b0ffd3 100%); filter: drop-shadow(0 3px 0 #04240f) drop-shadow(0 0 20px rgba(60, 255, 140, 0.5)); }
+.vote-yes .orn { filter: hue-rotate(95deg) saturate(1.4) drop-shadow(0 0 6px rgba(60, 255, 140, 0.5)); }
+.vote-no .band { background: linear-gradient(90deg, rgba(20, 4, 4, 0) 0%, rgba(26, 6, 6, 0.93) 14%, rgba(56, 10, 10, 0.97) 50%, rgba(26, 6, 6, 0.93) 86%, rgba(20, 4, 4, 0) 100%); }
+.vote-no .band::before, .vote-no .band::after { background: linear-gradient(90deg, transparent, #8f1d1d 15%, #ff8a7a 50%, #8f1d1d 85%, transparent); box-shadow: 0 0 12px rgba(255, 70, 60, 0.75); }
+.vote-no strong { background-image: linear-gradient(180deg, #ffe1dc 0%, #ff6b5b 45%, #a31616 78%, #ffb3a8 100%); filter: drop-shadow(0 3px 0 #2a0505) drop-shadow(0 0 20px rgba(255, 60, 50, 0.55)); }
+.vote-no .orn { filter: hue-rotate(-48deg) saturate(2.2) drop-shadow(0 0 6px rgba(255, 60, 50, 0.6)); }

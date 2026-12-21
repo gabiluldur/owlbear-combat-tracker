@@ -1,11 +1,12 @@
 import "./vote.css";
 import OBR from "@owlbear-rodeo/sdk";
 import { characterForPlayer } from "./data";
-import { toggleVoteAsk, VOTE_ASK_CHANNEL, VOTE_BAR_ID } from "./popovers";
+import { makeDraggable } from "./draggable";
+import { dropVoteButton, openVoteBanner, toggleVoteAsk, voteBox, VOTE_ASK_CHANNEL, VOTE_BAR_ID } from "./popovers";
 import { el } from "./ui";
 import { ask, type Ballots, cast, COOLDOWN_SECONDS, endVote, QUESTION_MAX, readVote, type Vote, VOTE_SECONDS } from "./votes";
 
-// One page, three small windows: the button (bottom), the question field, the vote itself (top).
+// One page, three small windows: the button, the question field, the vote itself (top).
 const params = new URLSearchParams(location.search);
 const mode = params.get("m");
 const app = document.getElementById("app")!;
@@ -25,8 +26,16 @@ async function button() {
   let open = false;
   const b = el("button", { className: "v-open", title: "Vote" });
   b.append(svg("v-ico", '<g stroke-width="2"><path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8.5 10.5l2.3 2.3 4.7-4.6"/></g>'));
-  b.addEventListener("click", () => {
-    toggleVoteAsk(!open);
+  const toggle = () => !b.disabled && toggleVoteAsk(!open);
+  b.addEventListener("click", (e) => e.detail === 0 && toggle()); // keyboard; the mouse goes through the drag below
+  makeDraggable({
+    grab: () => true,
+    box: voteBox,
+    drop: async (box) => {
+      if (open) await toggleVoteAsk(false);
+      await dropVoteButton(box);
+    },
+    tap: toggle,
   });
   app.append(b);
   // Also opened from the combat window; it closes itself once sent.
@@ -109,6 +118,10 @@ async function bar() {
     if (finished) return;
     finished = true;
     render();
+    const all = Object.values(ballots);
+    const yes = all.filter(Boolean).length;
+    const no = all.length - yes;
+    if (all.length) openVoteBanner(yes > no ? "yes" : no > yes ? "no" : "tie", current.q);
     setTimeout(() => endVote(current.id), 5000);
   };
 

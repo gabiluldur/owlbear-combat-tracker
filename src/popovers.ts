@@ -53,7 +53,9 @@ export interface DragBox {
   height: number;
 }
 
-/** Where the tracker was dropped, measured from the nearest screen edges so it survives a resize. */
+export type ScreenBox = DragBox & { w: number; h: number };
+
+/** Where a window was dropped, measured from the nearest screen edges so it survives a resize. */
 interface FreePos {
   right: boolean;
   bottom: boolean;
@@ -62,9 +64,11 @@ interface FreePos {
 }
 const POS = "tpt-ui/pos";
 
-function freePos(): FreePos | null {
+const VOTE_POS = "tpt-ui/vote-pos";
+
+function freePos(key: string): FreePos | null {
   try {
-    const p = JSON.parse(localStorage.getItem(POS) ?? "null") as FreePos | null;
+    const p = JSON.parse(localStorage.getItem(key) ?? "null") as FreePos | null;
     return p && Number.isFinite(p.dx) && Number.isFinite(p.dy) ? p : null;
   } catch {
     return null;
@@ -73,28 +77,34 @@ function freePos(): FreePos | null {
 
 function trackerPos(): FreePos {
   const corner = getCorner();
-  return freePos() ?? { right: corner !== "bl", bottom: corner !== "tr", dx: corner === "bl" ? 64 : 12, dy: corner === "tr" ? 64 : 12 };
+  return freePos(POS) ?? { right: corner !== "bl", bottom: corner !== "tr", dx: corner === "bl" ? 64 : 12, dy: corner === "tr" ? 64 : 12 };
 }
 
 const clamp = (v: number, max: number) => Math.max(0, Math.min(Math.max(0, max), v));
 
-/** The tracker's current rectangle on screen. */
-export async function trackerBox(height: number): Promise<DragBox & { w: number; h: number }> {
+/** Rectangle on screen of a window of this size at this place. */
+async function boxAt(p: FreePos, width: number, height: number): Promise<ScreenBox> {
   const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
-  const p = trackerPos();
-  const dx = clamp(p.dx, w - TRACKER_WIDTH);
+  const dx = clamp(p.dx, w - width);
   const dy = clamp(p.dy, h - height);
-  return { left: p.right ? w - dx - TRACKER_WIDTH : dx, top: p.bottom ? h - dy - height : dy, width: TRACKER_WIDTH, height, w, h };
+  return { left: p.right ? w - dx - width : dx, top: p.bottom ? h - dy - height : dy, width, height, w, h };
 }
 
-/** Drops the tracker at this place and remembers it. */
-export async function dropTracker(b: DragBox & { w: number; h: number }) {
+function savePos(key: string, b: ScreenBox) {
   const left = clamp(b.left, b.w - b.width);
   const top = clamp(b.top, b.h - b.height);
   const right = left + b.width / 2 > b.w / 2;
   const bottom = top + b.height / 2 > b.h / 2;
   const pos: FreePos = { right, bottom, dx: right ? b.w - left - b.width : left, dy: bottom ? b.h - top - b.height : top };
-  localStorage.setItem(POS, JSON.stringify(pos));
+  localStorage.setItem(key, JSON.stringify(pos));
+}
+
+/** The tracker's current rectangle on screen. */
+export const trackerBox = (height: number) => boxAt(trackerPos(), TRACKER_WIDTH, height);
+
+/** Drops the tracker at this place and remembers it. */
+export async function dropTracker(b: ScreenBox) {
+  savePos(POS, b);
   await openTracker(undefined, b.height);
 }
 
@@ -223,19 +233,24 @@ export function closeTimer() {
   if (OBR.isAvailable) OBR.popover.close(TIMER_ID);
 }
 
-/** Top-left, just right of the combat window (420 px) so that window never hides it. */
-const voteLeft = async (width: number) => Math.max(0, Math.min(444, (await OBR.viewport.getWidth()) - width - 8));
+/** The vote button's place: where it was dropped, else top-left, just right of the combat window (420 px). */
+export const voteBox = () => boxAt(freePos(VOTE_POS) ?? { right: false, bottom: false, dx: 444, dy: 8 }, 48, 48);
 
-/** Small vote button, always at the bottom-middle of the screen. */
+export async function dropVoteButton(b: ScreenBox) {
+  savePos(VOTE_POS, b);
+  await openVoteButton();
+}
+
+/** Small vote button, movable. */
 export async function openVoteButton() {
-  const left = await voteLeft(48);
+  const { left, top } = await voteBox();
   await OBR.popover.open({
     id: VOTE_BTN_ID,
     url: page("vote.html?m=btn"),
     width: 48,
     height: 48,
     anchorReference: "POSITION",
-    anchorPosition: { left, top: 8 },
+    anchorPosition: { left, top },
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
     transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
     hidePaper: true,
@@ -244,17 +259,17 @@ export async function openVoteButton() {
   });
 }
 
-/** One-line question field, just below the button. */
-export async function openVoteAsk() {
-  const width = Math.min(420, (await OBR.viewport.getWidth()) - 20);
-  const left = await voteLeft(width);
+/** One-line question field, next to the button: below it, or above when it sits in the lower half. */
+async function openVoteAsk() {
+  const b = await voteBox();
+  const width = Math.min(420, b.w - 20);
   await OBR.popover.open({
     id: VOTE_ASK_ID,
     url: page("vote.html?m=ask"),
     width,
     height: 60,
     anchorReference: "POSITION",
-    anchorPosition: { left, top: 58 },
+    anchorPosition: { left: clamp(b.left, b.w - width - 8), top: b.top > b.h / 2 ? b.top - 62 : b.top + 50 },
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
     transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
     hidePaper: true,
@@ -348,14 +363,19 @@ export function closeLetter() {
 }
 
 /** Big "Tour de X" banner across the middle of the screen; it closes itself. */
-export async function openBanner(name: string, enemy = false, react?: EnemyReact) {
-  const url = page(
-    react
-      ? `banner.html?react=1&n=${encodeURIComponent(react.enemy)}`
-      : enemy
-        ? "banner.html?enemy=1"
-        : `banner.html?n=${encodeURIComponent(name)}`,
+export function openBanner(name: string, enemy = false, react?: EnemyReact) {
+  return showBanner(
+    react ? `banner.html?react=1&n=${encodeURIComponent(react.enemy)}` : enemy ? "banner.html?enemy=1" : `banner.html?n=${encodeURIComponent(name)}`,
   );
+}
+
+export type VoteResult = "yes" | "no" | "tie";
+/** Result of a vote: green for yes, red for no, gold for a tie. */
+export const openVoteBanner = (result: VoteResult, question: string) =>
+  showBanner(`banner.html?vote=${result}&n=${encodeURIComponent(question)}`, 280);
+
+async function showBanner(path: string, height = 200) {
+  const url = page(path);
   if (!OBR.isAvailable) {
     window.open(url, "banner");
     return;
@@ -365,7 +385,7 @@ export async function openBanner(name: string, enemy = false, react?: EnemyReact
     id: BANNER_ID,
     url,
     width: w,
-    height: 200,
+    height,
     anchorReference: "POSITION",
     anchorPosition: { left: w / 2, top: h / 2 },
     anchorOrigin: { horizontal: "CENTER", vertical: "CENTER" },
