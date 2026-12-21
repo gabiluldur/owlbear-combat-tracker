@@ -1,7 +1,7 @@
 import "./vote.css";
 import OBR from "@owlbear-rodeo/sdk";
 import { characterForPlayer } from "./data";
-import { closeVoteAsk, openVoteAsk, VOTE_ASK_ID, VOTE_ASK_CHANNEL, VOTE_BAR_ID } from "./popovers";
+import { toggleVoteAsk, VOTE_ASK_CHANNEL, VOTE_BAR_ID } from "./popovers";
 import { el } from "./ui";
 import { ask, type Ballots, cast, COOLDOWN_SECONDS, endVote, QUESTION_MAX, readVote, type Vote, VOTE_SECONDS } from "./votes";
 
@@ -26,18 +26,15 @@ async function button() {
   const b = el("button", { className: "v-open", title: "Vote" });
   b.append(svg("v-ico", '<g stroke-width="2"><path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8.5 10.5l2.3 2.3 4.7-4.6"/></g>'));
   b.addEventListener("click", () => {
-    if (open) closeVoteAsk();
-    else openVoteAsk();
-    open = !open;
+    toggleVoteAsk(!open);
   });
   app.append(b);
-  // The question window closes itself once sent.
-  OBR.broadcast.onMessage(VOTE_ASK_CHANNEL, () => (open = false));
+  // Also opened from the combat window; it closes itself once sent.
+  OBR.broadcast.onMessage(VOTE_ASK_CHANNEL, (ev) => (open = !!(ev.data as { open?: boolean })?.open));
   const update = (meta: Record<string, unknown>) => {
     b.disabled = !!readVote(meta).vote;
     if (b.disabled && open) {
-      open = false;
-      closeVoteAsk();
+      toggleVoteAsk(false);
     }
   };
   OBR.room.onMetadataChange(update);
@@ -59,10 +56,7 @@ async function question() {
     go.textContent = w > 0 ? String(w) : "➤";
     go.disabled = sending || w > 0 || !input.value.trim();
   };
-  const close = async () => {
-    await OBR.broadcast.sendMessage(VOTE_ASK_CHANNEL, {}, { destination: "LOCAL" });
-    OBR.popover.close(VOTE_ASK_ID);
-  };
+  const close = () => toggleVoteAsk(false);
   const form = el("form", { className: "v-form" }, input, go);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();

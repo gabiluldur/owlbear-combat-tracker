@@ -3,7 +3,8 @@ import OBR from "@owlbear-rodeo/sdk";
 import { CHARACTERS, ELEMENT_EMOJI, WHEEL, psyCost, type Ability, type Character, type Item } from "./data";
 import { linkedItem, spent, spentToken, usable } from "./inventory";
 import { refreshCache } from "./fresh";
-import { ENEMY_REACT_CHANNEL, openGm, openNotes, openSheet, openTracker } from "./popovers";
+import { ENEMY_REACT_CHANNEL, openGm, openNotes, openSheet, openTracker, toggleVoteAsk, VOTE_ASK_CHANNEL } from "./popovers";
+import { readVote } from "./votes";
 import { startSession, type Session } from "./session";
 import type { Patch } from "./store";
 import { el, icon, actionSoundsFor, playEnemyReact, rollD20, turnSoundFor, unlockAudio, type IconName } from "./ui";
@@ -278,6 +279,17 @@ function headBtn(content: Node | string, title: string, fn: () => void) {
   return b;
 }
 
+let voteOpen = false;
+let voteRunning = false;
+function voteBtn() {
+  const ico = el("span", { className: "vote-ico" });
+  ico.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M8.5 10.5l2.3 2.3 4.7-4.6"/></svg>';
+  const b = headBtn(ico, "Vote", () => toggleVoteAsk(!voteOpen));
+  b.disabled = voteRunning; // one question at a time
+  return b;
+}
+
 function header() {
   const t = S.snap.turn;
   const label = t.round === 0 ? "Hors combat" : `Round ${t.round} · ${t.phase === "allies" ? "Alliés" : "Ennemis"}`;
@@ -289,7 +301,9 @@ function header() {
       "span",
       { className: "head-btns" },
       headBtn(icon("heart", "ico sm"), "Tracker", () => openTracker()),
+      headBtn("📜", "Fiche personnage", () => openSheet((S.me ?? byId(S.snap.turn.activeId) ?? CHARACTERS[0]).id)),
       headBtn("📝", "Notes communes", () => openNotes()),
+      OBR.isAvailable && voteBtn(),
       isGM() && headBtn("👁", "MJ", () => openGm()),
     ),
     el("span", { className: `round ${t.round ? (t.phase === "enemies" ? "enemy" : "on") : ""}`, textContent: label }),
@@ -615,4 +629,17 @@ startSession(() => render()).then((session) => {
   render();
 });
 
-if (OBR.isAvailable) refreshCache();
+if (OBR.isAvailable) {
+  refreshCache();
+  OBR.onReady(async () => {
+    OBR.broadcast.onMessage(VOTE_ASK_CHANNEL, (ev) => (voteOpen = !!(ev.data as { open?: boolean })?.open));
+    const onVote = (meta: Record<string, unknown>) => {
+      const running = !!readVote(meta).vote;
+      if (running === voteRunning) return;
+      voteRunning = running;
+      if (S) render();
+    };
+    OBR.room.onMetadataChange(onVote);
+    onVote(await OBR.room.getMetadata());
+  });
+}

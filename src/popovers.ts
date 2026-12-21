@@ -263,7 +263,12 @@ export async function openVoteAsk() {
   });
 }
 
-export const closeVoteAsk = () => OBR.popover.close(VOTE_ASK_ID);
+/** Opens or closes the question field and tells this player's vote buttons. */
+export async function toggleVoteAsk(open: boolean) {
+  await OBR.broadcast.sendMessage(VOTE_ASK_CHANNEL, { open }, { destination: "LOCAL" });
+  if (open) await openVoteAsk();
+  else await OBR.popover.close(VOTE_ASK_ID);
+}
 
 /** The running question, top-middle; `top` leaves room for the countdown. */
 export async function openVoteBar(since: number, top: number) {

@@ -895,3 +895,12 @@ html:has(body.tracker-page), .tracker-page, .tracker-page .panel, .tracker-page 
 .tracker-page .card { cursor: default; }
 .tracker-page.dragging, .tracker-page.dragging * { cursor: grabbing !important; }
 .tracker-page.dragging .panel { opacity: 0.35; }
+
+/* Combat window menu */
+.header { gap: 6px; }
+.header h1 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header .round { flex: none; }
+.head-btns { gap: 4px; flex: none; }
+.vote-ico { display: block; width: 18px; height: 18px; color: #ffd36b; }
+.vote-ico svg { display: block; }
+.t-btn:disabled { opacity: 0.4; cursor: default; }
