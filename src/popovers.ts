@@ -223,36 +223,40 @@ export function closeTimer() {
   if (OBR.isAvailable) OBR.popover.close(TIMER_ID);
 }
 
+/** Top-left, just right of the combat window (420 px) so that window never hides it. */
+const voteLeft = async (width: number) => Math.max(0, Math.min(444, (await OBR.viewport.getWidth()) - width - 8));
+
 /** Small vote button, always at the bottom-middle of the screen. */
 export async function openVoteButton() {
-  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  const left = await voteLeft(48);
   await OBR.popover.open({
     id: VOTE_BTN_ID,
     url: page("vote.html?m=btn"),
     width: 48,
     height: 48,
     anchorReference: "POSITION",
-    anchorPosition: { left: w / 2, top: h - 8 },
-    anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
-    transformOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+    anchorPosition: { left, top: 8 },
+    anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
     hidePaper: true,
     disableClickAway: true,
     marginThreshold: 0,
   });
 }
 
-/** One-line question field, just above the button. */
+/** One-line question field, just below the button. */
 export async function openVoteAsk() {
-  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  const width = Math.min(420, (await OBR.viewport.getWidth()) - 20);
+  const left = await voteLeft(width);
   await OBR.popover.open({
     id: VOTE_ASK_ID,
     url: page("vote.html?m=ask"),
-    width: Math.min(420, w - 20),
+    width,
     height: 60,
     anchorReference: "POSITION",
-    anchorPosition: { left: w / 2, top: h - 60 },
-    anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
-    transformOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+    anchorPosition: { left, top: 58 },
+    anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
     hidePaper: true,
     disableClickAway: true,
     marginThreshold: 0,
