@@ -1,6 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { CHARACTERS } from "./data";
 import { closeTimer, closeVoteBar, openVoteBar, openVoteButton, ENEMY_REACT_CHANNEL, type EnemyReact, LETTER_CHANNEL, openBanner, openTimer, TIMER_CHANNEL, type TimerMsg, openGm, openLetter, openTracker, type Letter } from "./popovers";
+import { noticeUpdate } from "./fresh";
 import { createStore, type Snapshot } from "./store";
 import { readVote } from "./votes";
 
@@ -9,6 +10,7 @@ import { readVote } from "./votes";
 OBR.onReady(async () => {
   openTracker();
   openVoteButton();
+  noticeUpdate();
   const store = await createStore();
   const isGM = store.role === "GM";
   const myId = await OBR.player.getId();

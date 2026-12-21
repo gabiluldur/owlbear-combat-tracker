@@ -2,6 +2,7 @@ import "./style.css";
 import OBR from "@owlbear-rodeo/sdk";
 import { CHARACTERS, ELEMENT_EMOJI, WHEEL, psyCost, type Ability, type Character, type Item } from "./data";
 import { linkedItem, spent, spentToken, usable } from "./inventory";
+import { refreshCache } from "./fresh";
 import { ENEMY_REACT_CHANNEL, openGm, openNotes, openSheet, openTracker } from "./popovers";
 import { startSession, type Session } from "./session";
 import type { Patch } from "./store";
@@ -613,3 +614,5 @@ startSession(() => render()).then((session) => {
   S = session;
   render();
 });
+
+if (OBR.isAvailable) refreshCache();
