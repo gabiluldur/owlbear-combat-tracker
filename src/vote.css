@@ -1,0 +1,50 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; color: #f3efe0; font-family: system-ui, "Segoe UI", sans-serif; }
+#app { height: 100%; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+button:disabled { cursor: default; }
+svg { display: block; width: 100%; height: 100%; }
+
+/* Button at the bottom of the screen */
+.m-btn #app { display: grid; place-items: center; }
+.v-open { width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: linear-gradient(180deg, #2a2417, #14110a); color: #ffd36b; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); transition: filter 0.15s, opacity 0.15s; }
+.v-open:hover:not(:disabled) { filter: brightness(1.4); }
+.v-open:disabled { opacity: 0.4; }
+.v-ico { display: block; width: 22px; height: 22px; }
+
+/* Question field */
+.m-ask #app { padding: 6px; }
+.v-form { display: flex; gap: 6px; padding: 7px; border-radius: 12px; background: linear-gradient(180deg, #2a2417, #14110a); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }
+.v-input { flex: 1; min-width: 0; height: 34px; padding: 0 11px; border: 0; border-radius: 8px; outline: none; background: rgba(255, 255, 255, 0.07); color: #fff; font: inherit; font-size: 14px; }
+.v-input:focus { background: rgba(255, 255, 255, 0.12); }
+.v-send { width: 40px; height: 34px; border-radius: 8px; background: linear-gradient(180deg, #ffd36b, #c58a1f); color: #201703; font-weight: 800; }
+.v-send:disabled { opacity: 0.4; }
+
+/* Vote at the top of the screen */
+.m-bar #app { padding: 6px 12px 14px; }
+.v-card { position: relative; padding: 10px 16px 14px; border-radius: 14px; text-align: center; background: linear-gradient(180deg, rgba(38, 30, 15, 0.97), rgba(14, 11, 6, 0.97)); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.5); overflow: hidden; }
+.v-card small { color: #cdb27a; font-size: 11px; font-weight: 700; }
+.v-card p { margin: 2px 14px 10px; font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; font-size: 20px; font-weight: 700; line-height: 1.2; color: #ffe9b0; overflow-wrap: anywhere; }
+.v-close { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border-radius: 6px; background: transparent; opacity: 0.6; }
+.v-close:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+.v-row { display: flex; align-items: center; gap: 12px; }
+.v-choice { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; width: 84px; height: 42px; border-radius: 10px; font-size: 19px; transition: filter 0.15s, transform 0.15s; }
+.v-choice.yes { background: linear-gradient(180deg, rgba(95, 195, 143, 0.32), rgba(95, 195, 143, 0.12)); color: #86e6b2; }
+.v-choice.no { background: linear-gradient(180deg, rgba(239, 111, 108, 0.32), rgba(239, 111, 108, 0.12)); color: #ff9d98; }
+.v-choice:hover:not(:disabled) { filter: brightness(1.35); }
+.v-choice.on.yes, .v-choice.won.yes { background: linear-gradient(180deg, #5fc38f, #2f8a5b); color: #fff; }
+.v-choice.on.no, .v-choice.won.no { background: linear-gradient(180deg, #ef6f6c, #a93330); color: #fff; }
+.v-mark { width: 22px; height: 22px; }
+.v-chips { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.v-chip { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); font-size: 16px; font-weight: 700; }
+.v-chip:not(.yes):not(.no) > span:first-child { opacity: 0.4; }
+.v-badge { position: absolute; right: -5px; bottom: -4px; width: 16px; height: 16px; padding: 2px; border-radius: 50%; color: #fff; animation: pop 0.25s ease-out; }
+.v-chip.yes .v-badge { background: #2f9a64; }
+.v-chip.no .v-badge { background: #cc4642; }
+.v-time { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.06); }
+.v-time span { display: block; height: 100%; background: linear-gradient(90deg, #c58a1f, #ffe39a); transition: width 0.25s linear; }
+.finished .won { animation: win 0.6s ease-in-out 2; }
+.finished .v-choice:not(.won) { opacity: 0.45; }
+@keyframes pop { from { transform: scale(0); } }
+@keyframes win { 50% { transform: scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }

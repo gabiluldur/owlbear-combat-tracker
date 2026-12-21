@@ -1,12 +1,14 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { CHARACTERS } from "./data";
-import { closeTimer, ENEMY_REACT_CHANNEL, type EnemyReact, LETTER_CHANNEL, openBanner, openTimer, TIMER_CHANNEL, type TimerMsg, openGm, openLetter, openTracker, type Letter } from "./popovers";
+import { closeTimer, closeVoteBar, openVoteBar, openVoteButton, ENEMY_REACT_CHANNEL, type EnemyReact, LETTER_CHANNEL, openBanner, openTimer, TIMER_CHANNEL, type TimerMsg, openGm, openLetter, openTracker, type Letter } from "./popovers";
 import { createStore, type Snapshot } from "./store";
+import { readVote } from "./votes";
 
 // Runs for everyone in the room: puts the tracker on screen, announces turns and reactions,
 // opens the GM window when the phase changes, and shows GM messages.
 OBR.onReady(async () => {
   openTracker();
+  openVoteButton();
   const store = await createStore();
   const isGM = store.role === "GM";
   const myId = await OBR.player.getId();
@@ -23,9 +25,31 @@ OBR.onReady(async () => {
 
   OBR.broadcast.onMessage(TIMER_CHANNEL, (ev) => {
     const m = ev.data as TimerMsg;
-    if (m?.seconds > 0) openTimer(m.seconds);
-    else closeTimer();
+    if (m?.seconds > 0) {
+      if (m.add) return void (timerEnd += m.seconds * 1000); // the countdown extends itself
+      timerEnd = Date.now() + (m.seconds + 4) * 1000;
+      openTimer(m.seconds);
+      if (vote) closeVoteBar().then(showVote);
+    } else {
+      timerEnd = 0;
+      closeTimer();
+    }
   });
+
+  // Vote: everyone sees the running question, under the countdown when there is one.
+  let timerEnd = 0;
+  let vote: { id: string; since: number } | null = null;
+  const showVote = () => vote && openVoteBar(vote.since, Date.now() < timerEnd ? 98 : 8);
+  const onVote = (meta: Record<string, unknown>) => {
+    const id = readVote(meta).vote?.id;
+    if (id === vote?.id) return;
+    const had = !!vote;
+    vote = id ? { id, since: Date.now() } : null;
+    if (had) closeVoteBar().then(showVote);
+    else showVote();
+  };
+  OBR.room.onMetadataChange(onVote);
+  OBR.room.getMetadata().then(onVote);
 
   const readyKey = (s: Snapshot) => {
     const t = s.turn;

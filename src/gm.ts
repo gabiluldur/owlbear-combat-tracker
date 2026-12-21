@@ -205,8 +205,19 @@ function addEnemyForm() {
 
 /* ---------- timer ---------- */
 
-const timer = { min: 0, sec: 0, running: false };
-let timerOff: number | undefined;
+const timer = { min: 0, sec: 0 };
+/** End of the running countdown, kept outside this window: it reopens at every phase. */
+const TIMER_END = "tpt-ui/timer-end";
+const timerLeft = () => Math.max(0, Math.ceil((Number(localStorage.getItem(TIMER_END)) - Date.now()) / 1000));
+const setTimerLeft = (sec: number) => localStorage.setItem(TIMER_END, String(sec > 0 ? Date.now() + sec * 1000 : 0));
+const fmtTime = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+setInterval(() => {
+  const live = app.querySelector(".t-live");
+  if (!live) return;
+  if (timerLeft() > 0) live.textContent = fmtTime(timerLeft());
+  else if (tab === "timer") renderNow();
+}, 250);
+
 /** Red alert for everyone (GM included) when an enemy reaction is ticked. */
 function announceReaction(e: Enemy, k: Check) {
   const msg: EnemyReact = { key: `${k.id}-${Date.now()}`, enemy: e.name, text: k.text };
@@ -215,13 +226,14 @@ function announceReaction(e: Enemy, k: Check) {
   else openBanner("", true, msg);
 }
 
-async function broadcastTimer(seconds: number) {
-  const msg: TimerMsg = { seconds };
+async function broadcastTimer(seconds: number, add = false) {
+  const msg: TimerMsg = { seconds, add };
   if (OBR.isAvailable) await OBR.broadcast.sendMessage(TIMER_CHANNEL, msg, { destination: "ALL" });
   else if (seconds > 0) openTimer(seconds);
   else closeTimer();
 }
 function timerTab() {
+  const running = timerLeft() > 0;
   const num = (key: "min" | "sec", max: number) => {
     const i = el("input", { className: "t-num", inputMode: "numeric", value: String(timer[key]).padStart(2, "0") });
     i.dataset.fk = `timer-${key}`;
@@ -236,6 +248,12 @@ function timerTab() {
     const b = el("button", { className: "chip-btn", textContent: sec < 60 ? `${sec} s` : `${sec / 60} min` });
     b.textContent = `+ ${b.textContent}`;
     b.addEventListener("click", () => {
+      if (timerLeft() > 0) {
+        setTimerLeft(timerLeft() + sec);
+        broadcastTimer(sec, true);
+        renderNow();
+        return;
+      }
       const t = Math.min(99 * 60 + 59, timer.min * 60 + timer.sec + sec);
       timer.min = Math.floor(t / 60);
       timer.sec = t % 60;
@@ -249,28 +267,25 @@ function timerTab() {
     timer.sec = 0;
     renderNow();
   });
-  presets.push(reset);
+  if (!running) presets.push(reset);
   const total = timer.min * 60 + timer.sec;
   const go = el("button", {
-    className: `btn primary wide ${timer.running ? "danger" : ""}`,
-    textContent: timer.running ? "■ Arrêter" : "▶ Lancer",
-    disabled: !timer.running && total <= 0,
+    className: `btn primary wide ${running ? "danger" : ""}`,
+    textContent: running ? "■ Arrêter" : "▶ Lancer",
+    disabled: !running && total <= 0,
   });
   go.addEventListener("click", () => {
-    clearTimeout(timerOff);
-    timer.running = !timer.running;
-    broadcastTimer(timer.running ? total : 0);
-    if (timer.running)
-      timerOff = window.setTimeout(() => {
-        timer.running = false;
-        if (tab === "timer") renderNow();
-      }, (total + 4) * 1000);
+    const sec = timerLeft() > 0 ? 0 : total;
+    setTimerLeft(sec);
+    broadcastTimer(sec);
     renderNow();
   });
   return el(
     "section",
     { className: "timer-tab" },
-    el("div", { className: "t-set" }, num("min", 99), el("span", { textContent: ":" }), num("sec", 59)),
+    running
+      ? el("div", { className: "t-set t-live", textContent: fmtTime(timerLeft()) })
+      : el("div", { className: "t-set" }, num("min", 99), el("span", { textContent: ":" }), num("sec", 59)),
     el("div", { className: "chips" }, ...presets),
     go,
   );

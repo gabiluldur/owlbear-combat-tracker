@@ -9,10 +9,16 @@ export const BANNER_ID = `${NS}/banner`;
 export const NOTES_ID = `${NS}/notes`;
 export const TIMER_ID = `${NS}/timer`;
 export const TIMER_CHANNEL = `${NS}/timer`;
-/** seconds > 0 starts a countdown; 0 stops it. */
+/** seconds > 0 starts a countdown (or extends the running one with `add`); 0 stops it. */
 export interface TimerMsg {
   seconds: number;
+  add?: boolean;
 }
+export const VOTE_BTN_ID = `${NS}/vote-btn`;
+export const VOTE_ASK_ID = `${NS}/vote-ask`;
+export const VOTE_BAR_ID = `${NS}/vote-bar`;
+/** Local only: the question window closed itself. */
+export const VOTE_ASK_CHANNEL = `${NS}/vote-ask`;
 export const LETTER_CHANNEL = `${NS}/letter`;
 /** The GM ticked an enemy reaction: everyone gets a red alert and a short sting. */
 export const ENEMY_REACT_CHANNEL = `${NS}/enemy-react`;
@@ -140,6 +146,64 @@ export async function openTimer(seconds: number) {
 export function closeTimer() {
   if (OBR.isAvailable) OBR.popover.close(TIMER_ID);
 }
+
+/** Small vote button, always at the bottom-middle of the screen. */
+export async function openVoteButton() {
+  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  await OBR.popover.open({
+    id: VOTE_BTN_ID,
+    url: page("vote.html?m=btn"),
+    width: 48,
+    height: 48,
+    anchorReference: "POSITION",
+    anchorPosition: { left: w / 2, top: h - 8 },
+    anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+    transformOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+    hidePaper: true,
+    disableClickAway: true,
+    marginThreshold: 0,
+  });
+}
+
+/** One-line question field, just above the button. */
+export async function openVoteAsk() {
+  const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+  await OBR.popover.open({
+    id: VOTE_ASK_ID,
+    url: page("vote.html?m=ask"),
+    width: Math.min(420, w - 20),
+    height: 60,
+    anchorReference: "POSITION",
+    anchorPosition: { left: w / 2, top: h - 60 },
+    anchorOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+    transformOrigin: { horizontal: "CENTER", vertical: "BOTTOM" },
+    hidePaper: true,
+    disableClickAway: true,
+    marginThreshold: 0,
+  });
+}
+
+export const closeVoteAsk = () => OBR.popover.close(VOTE_ASK_ID);
+
+/** The running question, top-middle; `top` leaves room for the countdown. */
+export async function openVoteBar(since: number, top: number) {
+  const w = await OBR.viewport.getWidth();
+  await OBR.popover.open({
+    id: VOTE_BAR_ID,
+    url: page(`vote.html?m=bar&t=${since}`),
+    width: Math.min(480, w - 20),
+    height: 150,
+    anchorReference: "POSITION",
+    anchorPosition: { left: w / 2, top },
+    anchorOrigin: { horizontal: "CENTER", vertical: "TOP" },
+    transformOrigin: { horizontal: "CENTER", vertical: "TOP" },
+    hidePaper: true,
+    disableClickAway: true,
+    marginThreshold: 0,
+  });
+}
+
+export const closeVoteBar = () => OBR.popover.close(VOTE_BAR_ID);
 
 /** Shared notes, top-left of the screen. */
 export async function openNotes() {

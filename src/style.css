@@ -885,3 +885,4 @@ body.notes-body #app { display: block; height: auto; }
 @keyframes zapEmo { 0%, 84%, 100% { transform: scale(1); filter: none; } 88% { transform: scale(1.25); filter: drop-shadow(0 0 6px #ffe95a); } 94% { transform: scale(1.1); filter: drop-shadow(0 0 4px #ffe95a); } }
 @keyframes float { 0%, 100% { transform: translateY(1px); filter: drop-shadow(0 0 2px #7dffd2); } 50% { transform: translateY(-2px); filter: drop-shadow(0 0 6px #b5fff0); } }
 @media (prefers-reduced-motion: reduce) { .el-orb, .el-emo { animation: none !important; } }
+.t-live { min-height: 46px; font-variant-numeric: tabular-nums; }

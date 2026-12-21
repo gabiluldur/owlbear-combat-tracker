@@ -22,6 +22,7 @@ export default defineConfig({
         banner: "banner.html",
         notes: "notes.html",
         timer: "timer.html",
+        vote: "vote.html",
       },
       output: {
         entryFileNames: `${dir}/[name]-[hash].js`,
