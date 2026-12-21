@@ -41,8 +41,10 @@ if (react) strong.classList.add("long");
 
 const vote = params.get("vote");
 if (vote) {
-  app.classList.add("vote", `vote-${vote}`);
-  strong.textContent = vote === "yes" ? "Oui" : vote === "no" ? "Non" : "Égalité";
+  const answer = params.get("a");
+  app.classList.add("vote", answer ? (vote === "yes" ? "vote-first" : "vote-second") : `vote-${vote}`);
+  if (answer && answer.length > 12) strong.classList.add("long");
+  strong.textContent = answer ? answer : vote === "yes" ? "Oui" : vote === "no" ? "Non" : "Égalité";
   const q = document.createElement("p");
   q.textContent = params.get("n") ?? "";
   app.querySelector("small")!.replaceWith(q);

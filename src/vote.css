@@ -52,3 +52,13 @@ svg { display: block; width: 100%; height: 100%; }
 @keyframes pop { from { transform: scale(0); } }
 @keyframes win { 50% { transform: scale(1.1); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* Two choices written in the question */
+.choices .v-choice { width: auto; min-width: 84px; max-width: 165px; height: auto; min-height: 42px; padding: 6px 12px; font-size: 17px; }
+.v-word { font-size: 14px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.choices .v-choice.yes { background: linear-gradient(180deg, rgba(95, 165, 240, 0.32), rgba(95, 165, 240, 0.12)); color: #a5d2ff; }
+.choices .v-choice.no { background: linear-gradient(180deg, rgba(240, 145, 65, 0.34), rgba(240, 145, 65, 0.12)); color: #ffc08a; }
+.choices .v-choice.on.yes, .choices .v-choice.won.yes { background: linear-gradient(180deg, #4d9be8, #22609f); color: #fff; }
+.choices .v-choice.on.no, .choices .v-choice.won.no { background: linear-gradient(180deg, #ea8a3a, #a5530f); color: #fff; }
+.choices .v-chip.yes .v-badge { background: #4d9be8; }
+.choices .v-chip.no .v-badge { background: #ea8a3a; }

@@ -370,9 +370,9 @@ export function openBanner(name: string, enemy = false, react?: EnemyReact) {
 }
 
 export type VoteResult = "yes" | "no" | "tie";
-/** Result of a vote: green for yes, red for no, gold for a tie. */
-export const openVoteBanner = (result: VoteResult, question: string) =>
-  showBanner(`banner.html?vote=${result}&n=${encodeURIComponent(question)}`, 280);
+/** Result of a vote: green yes, red no, gold tie; `answer` is the winning choice (blue or orange) when the question had two. */
+export const openVoteBanner = (result: VoteResult, question: string, answer?: string) =>
+  showBanner(`banner.html?vote=${result}&n=${encodeURIComponent(question)}${answer ? `&a=${encodeURIComponent(answer)}` : ""}`, 280);
 
 async function showBanner(path: string, height = 200) {
   const url = page(path);

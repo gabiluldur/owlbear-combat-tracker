@@ -1,6 +1,7 @@
 import "./vote.css";
 import OBR from "@owlbear-rodeo/sdk";
 import { characterForPlayer } from "./data";
+import { choicesOf } from "./choices";
 import { makeDraggable } from "./draggable";
 import { dropVoteButton, openVoteBanner, toggleVoteAsk, voteBox, VOTE_ASK_CHANNEL, VOTE_BAR_ID } from "./popovers";
 import { el } from "./ui";
@@ -104,6 +105,7 @@ async function bar() {
   let { vote, ballots } = readVote(meta0);
   if (!vote) return void OBR.popover.close(VOTE_BAR_ID);
   const current: Vote = vote;
+  const choices = choicesOf(current.q);
   let finished = false;
 
   /** Players vote; the GM only does when nobody else is there (to try it out). */
@@ -121,7 +123,7 @@ async function bar() {
     const all = Object.values(ballots);
     const yes = all.filter(Boolean).length;
     const no = all.length - yes;
-    if (all.length) openVoteBanner(yes > no ? "yes" : no > yes ? "no" : "tie", current.q);
+    if (all.length) openVoteBanner(yes > no ? "yes" : no > yes ? "no" : "tie", current.q, choices && yes !== no ? choices[yes > no ? 0 : 1] : undefined);
     setTimeout(() => endVote(current.id), 5000);
   };
 
@@ -135,8 +137,8 @@ async function bar() {
       const won = finished && (value ? yes > no : no > yes);
       const b = el(
         "button",
-        { className: `v-choice ${value ? "yes" : "no"} ${mine === value ? "on" : ""} ${won ? "won" : ""}`, disabled: !canVote || finished, title: value ? "Oui" : "Non" },
-        svg("v-mark", value ? CHECK : CROSS),
+        { className: `v-choice ${value ? "yes" : "no"} ${mine === value ? "on" : ""} ${won ? "won" : ""}`, disabled: !canVote || finished, title: choices ? choices[value ? 0 : 1] : value ? "Oui" : "Non" },
+        choices ? el("span", { className: "v-word", textContent: choices[value ? 0 : 1] }) : svg("v-mark", value ? CHECK : CROSS),
         el("b", { textContent: String(value ? yes : no) }),
       );
       b.addEventListener("click", () => {
@@ -154,7 +156,7 @@ async function bar() {
         "span",
         { className: `v-chip ${b === undefined ? "" : b ? "yes" : "no"}`, title: v.name },
         el("span", { textContent: c?.emoji ?? v.name.slice(0, 1).toUpperCase() }),
-        b !== undefined && svg("v-badge", b ? CHECK : CROSS),
+        b !== undefined && (choices ? el("span", { className: "v-badge" }) : svg("v-badge", b ? CHECK : CROSS)),
       );
     });
     const close = (role === "GM" || current.byId === me.id) && el("button", { className: "v-close", textContent: "✕", title: "Fermer" });
@@ -162,7 +164,7 @@ async function bar() {
     const left = el("span");
     const card = el(
       "div",
-      { className: `v-card ${finished ? "finished" : ""}` },
+      { className: `v-card ${finished ? "finished" : ""} ${choices ? "choices" : ""}` },
       close,
       el("small", { textContent: characterForPlayer(current.byName)?.name ?? current.byName }),
       el("p", { textContent: current.q }),

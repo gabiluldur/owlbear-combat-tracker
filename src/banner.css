@@ -121,3 +121,13 @@ strong.long { font-size: 38px; letter-spacing: 2px; max-width: 70vw; text-align:
 .vote-no .band::before, .vote-no .band::after { background: linear-gradient(90deg, transparent, #8f1d1d 15%, #ff8a7a 50%, #8f1d1d 85%, transparent); box-shadow: 0 0 12px rgba(255, 70, 60, 0.75); }
 .vote-no strong { background-image: linear-gradient(180deg, #ffe1dc 0%, #ff6b5b 45%, #a31616 78%, #ffb3a8 100%); filter: drop-shadow(0 3px 0 #2a0505) drop-shadow(0 0 20px rgba(255, 60, 50, 0.55)); }
 .vote-no .orn { filter: hue-rotate(-48deg) saturate(2.2) drop-shadow(0 0 6px rgba(255, 60, 50, 0.6)); }
+
+/* two choices written in the question: neutral blue and orange */
+.vote-first .band { background: linear-gradient(90deg, rgba(4, 12, 24, 0) 0%, rgba(6, 18, 36, 0.93) 14%, rgba(10, 34, 66, 0.97) 50%, rgba(6, 18, 36, 0.93) 86%, rgba(4, 12, 24, 0) 100%); }
+.vote-first .band::before, .vote-first .band::after { background: linear-gradient(90deg, transparent, #2466a8 15%, #9ad0ff 50%, #2466a8 85%, transparent); box-shadow: 0 0 12px rgba(90, 170, 255, 0.65); }
+.vote-first strong { background-image: linear-gradient(180deg, #eaf5ff 0%, #6db6ff 45%, #1f66b3 78%, #bfe0ff 100%); filter: drop-shadow(0 3px 0 #041426) drop-shadow(0 0 20px rgba(80, 160, 255, 0.5)); }
+.vote-first .orn { filter: hue-rotate(170deg) saturate(1.5) drop-shadow(0 0 6px rgba(80, 160, 255, 0.5)); }
+.vote-second .band { background: linear-gradient(90deg, rgba(24, 12, 2, 0) 0%, rgba(38, 19, 4, 0.93) 14%, rgba(72, 35, 6, 0.97) 50%, rgba(38, 19, 4, 0.93) 86%, rgba(24, 12, 2, 0) 100%); }
+.vote-second .band::before, .vote-second .band::after { background: linear-gradient(90deg, transparent, #b05a12 15%, #ffc28a 50%, #b05a12 85%, transparent); box-shadow: 0 0 12px rgba(255, 150, 60, 0.65); }
+.vote-second strong { background-image: linear-gradient(180deg, #fff0e0 0%, #ff9d4a 45%, #b3560f 78%, #ffd2a6 100%); filter: drop-shadow(0 3px 0 #2a1202) drop-shadow(0 0 20px rgba(255, 145, 50, 0.5)); }
+.vote-second .orn { filter: hue-rotate(-18deg) saturate(1.8) drop-shadow(0 0 6px rgba(255, 145, 50, 0.5)); }
